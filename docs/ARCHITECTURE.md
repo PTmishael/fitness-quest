@@ -56,6 +56,8 @@ position_ms = clock_offset_ms + (clock_running ? now() - clock_anchor_at : 0)
 | `0007_community.sql` | friend codes; friendships writable only through `add_friend` / `respond_friend` / `remove_friend`; `my_friends()`, `leaderboard_friends()` (redefined), `weekly_challenge()` (counts only), `my_history()` |
 | `0008_finish_grace.sql` | `session_finish_position_ms()`: an end within 1.5 s of the total counts as the natural finish (used by `control_session` and `finalize_participant`) |
 | `0009_hardening.sql` | bonus caps and the cross-run overlap check in `finalize_participant`; trainer-only workout inserts; participant rows and events readable only by their owner and the host; `my_effort()` / `class_effort()`; least-privilege grants |
+| `0010_roster_names_only.sql` | `session_roster()` returns names and avatar colours only, not classmates' effort, XP or power-ups |
+| `0011_supabase_advisors.sql` | fixes from Supabase's advisors: signed-out callers can run only `peek_session()`, trigger functions aren't callable, fixed `search_path` everywhere, RLS policies evaluate `auth.uid()` once per query, indexes on foreign keys |
 | `../seed.sql` | **generated** from `src/lib/seed.ts` (`npm run seed:gen`) |
 
 `supabase/test/run.sh` (`npm run db:test`) applies a small Supabase stub, all migrations, the seed, and `10_scenarios.sql` to a throwaway local Postgres. It asserts partial XP, idempotent completion, RLS denials, rep-sanity flagging, host skip and pause, and that account deletion removes leaderboard rows.

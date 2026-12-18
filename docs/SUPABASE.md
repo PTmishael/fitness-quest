@@ -52,6 +52,8 @@ Pick **one** of these.
    7. `supabase/migrations/0007_community.sql`
    8. `supabase/migrations/0008_finish_grace.sql`
    9. `supabase/migrations/0009_hardening.sql`
+   10. `supabase/migrations/0010_roster_names_only.sql`
+   11. `supabase/migrations/0011_supabase_advisors.sql`
 
    On GitHub, open each file and use the **Copy raw file** button.
 
@@ -150,6 +152,7 @@ Wake lock, vibration and "install to home screen" need **HTTPS**, which Vercel g
 | A migration fails with "already exists" | It was already applied | Run only the files after the last one that succeeded. To start completely over, the simplest way is a new project. |
 | Screens don't stay in sync, but a reload shows the right time | Realtime public channels are blocked | Step 3. Devices still resync every 10 s, so it recovers slowly rather than breaking. |
 | Leaderboard only changes after a reload | Same as above | Step 3. |
+| Supabase's Security Advisor shows an error for `leaderboard_all_time` and `leaderboard_week` ("Security Definer View") | This is on purpose (D-74) | Nothing to do. The views show only public columns. The warnings that signed-in users can run functions are also expected: those functions are the app's API. |
 | "Delete my account" fails | The database role can't delete from `auth.users` on your project | Delete the user under **Authentication → Users** instead. Leaderboard rows are removed either way. Please report it so the function can be fixed. |
 
 ## What's different from Demo mode

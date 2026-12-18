@@ -380,3 +380,40 @@ do $$ declare r jsonb; n int; sid uuid := current_setting('fq.sid')::uuid; begin
   assert (r ->> 'avg')::numeric = 4 and (r ->> 'rated')::int = 2, 'host gets only the average (got ' || r || ')';
 end $$;
 reset role;
+
+-- ── 0010: the roster is names only ──
+do $$ begin
+  assert (select proargnames from pg_proc where proname = 'session_roster')
+         = '{p_session,user_id,display_name,avatar_hue}', 'session_roster returns user_id, display_name, avatar_hue only';
+  assert not has_function_privilege('anon', 'public.session_roster(uuid)', 'execute'), 'anon cannot call the roster';
+end $$;
+
+-- ── 0011: Supabase advisor fixes ──
+do $$
+declare v_bad text;
+begin
+  select string_agg(p.oid::regprocedure::text, ', ') into v_bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.proname <> 'peek_session'
+     and has_function_privilege('anon', p.oid, 'execute') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+  assert v_bad is null, 'anon can only run peek_session, but can also run: ' || coalesce(v_bad, '');
+  assert has_function_privilege('anon', 'public.peek_session(text)', 'execute'), 'anon can check a join code';
+  assert has_function_privilege('authenticated', 'public.join_session(text)', 'execute'), 'signed-in users can still join';
+  assert not has_function_privilege('authenticated', 'public.handle_new_user()', 'execute'), 'trigger functions are not callable';
+  select string_agg(polname, ', ') into v_bad from pg_policy
+   where (coalesce(pg_get_expr(polqual, polrelid), '') || coalesce(pg_get_expr(polwithcheck, polrelid), ''))
+         ~ '(^|[^T] )auth\.uid\(\)' and polrelid::regclass::text like 'public.%'
+     and replace(coalesce(pg_get_expr(polqual, polrelid), '') || coalesce(pg_get_expr(polwithcheck, polrelid), ''),
+                 'SELECT auth.uid()', '') like '%auth.uid()%';
+  assert v_bad is null, 'policies still call auth.uid() per row: ' || coalesce(v_bad, '');
+  select string_agg(p.oid::regprocedure::text, ', ') into v_bad
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+   where n.nspname = 'public' and p.prokind = 'f' and p.proconfig is null and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+  assert v_bad is null, 'functions without a fixed search_path: ' || coalesce(v_bad, '');
+end $$;
+-- signed-out visitors can still read the public leaderboard and peek a code
+set role anon;
+select count(*) >= 0 as anon_reads_leaderboard from public.leaderboard_all_time;
+select count(*) >= 0 as anon_reads_week from public.leaderboard_week;
+select count(*) >= 0 as anon_peeks from public.peek_session('000000');
+reset role;

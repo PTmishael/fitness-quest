@@ -100,3 +100,12 @@ Where the spec was ambiguous I picked an option and kept going. Each one can be 
 | D-69 | **Classmates can't see each other's runs.** An athlete reads only their own participant row and events; the host reads everyone's for the report. No client can read the `effort_rating` column: athletes read their own with `my_effort()`, and the host gets only the average and count from `class_effort()`. | D-53 promised coaches only see the average, but before this, any classmate could read everyone's rating through the API. |
 | D-70 | **Least privilege.** API roles lose TRUNCATE, TRIGGER and REFERENCES on every table, and clients can no longer set `session_events.server_ts` or `id`. | Defence in depth: none of these was reachable through the REST API, but none is needed. |
 | D-71 | **Every tap target is at least 56 px**, header included. On phones the header shows the logo mark only; the app name stays for screen readers and is the home page heading. | The Arabic name didn't fit beside the nav at 375 px and was cut off. |
+
+## Connecting Supabase
+
+| # | Decision | Why |
+|---|---|---|
+| D-72 | **The class roster is names only.** `session_roster()` returns user id, display name and avatar colour. | It also returned each classmate's effort rating, XP and power-up, which broke D-69. Found while setting up the real project. |
+| D-73 | **Signed-out visitors can run one function: `peek_session()`**, which checks a join code before the guest signs in. Everything else needs a session (guests sign in anonymously, which counts as signed in). Trigger functions aren't callable by anyone. | Supabase lets the `anon` role run every new function by default. Most refused anyway, but nothing beyond the code check should be reachable without signing in. |
+| D-74 | **The leaderboard views stay `security definer`.** Supabase's advisor marks this as an error, but it's on purpose: the views read private tables (XP, profiles) and expose only rank, display name, XP, sessions, streak and the verified flag. Making them run as the caller would hide everyone else's rows. | This is the "public leaderboard through a view that excludes sensitive columns" from the spec. |
+| D-75 | **Policies call `auth.uid()` once per query, not once per row**, and every foreign key has an index. | Supabase's performance advisor. Doesn't matter at demo size, but costs nothing. |
