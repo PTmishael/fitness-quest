@@ -28,6 +28,11 @@ export default async function Home() {
             <Link href="/sign-in?next=/coach" className="btn btn-secondary mt-auto">{t.home.signIn}</Link>
           )}
         </section>
+        <section className="card flex flex-col gap-4 md:col-span-2">
+          <h2 className="text-2xl font-extrabold">🏆 {t.home.communityTitle}</h2>
+          <p className="text-muted">{t.home.communityBody}</p>
+          <Link href="/community" className="btn btn-secondary">{t.home.openCommunity}</Link>
+        </section>
       </div>
     </div>
   );

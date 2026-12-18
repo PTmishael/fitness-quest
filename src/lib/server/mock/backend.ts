@@ -4,10 +4,11 @@ import type { Backend, HostView, LobbyView } from "../backend";
 import type { PowerUpResult, Profile } from "@/lib/types";
 import type { ClassReportData } from "@/lib/report";
 import { extraRestSteps, pickIsValid } from "@/lib/powerups";
+import * as community from "./community";
 import { buildTimeline, timelineTotalMs } from "@/lib/timeline";
 import { checkPassword, db, hashPassword, newId, positionMs } from "./store";
 import { allocateJoinCode, control, stateOf } from "./sessions";
-import { publish, sessionTopic } from "./bus";
+import { LEADERBOARD_TOPIC, publish, sessionTopic } from "./bus";
 import { finalize, runResult } from "./finalize";
 
 const UID_COOKIE = "fq_demo_uid";
@@ -85,6 +86,7 @@ export function mockBackend(): Backend {
       const id = await requireUid();
       const p = { ...db().profiles.get(id)!, ...patch };
       db().profiles.set(id, p);
+      publish(LEADERBOARD_TOPIC); // visibility / name / leave-leaderboard changes show live
       return p;
     },
 
@@ -101,6 +103,7 @@ export function mockBackend(): Backend {
       d.friendships = d.friendships.filter((f) => f.userId !== id && f.friendId !== id);
       d.streaks.delete(id);
       for (const [wid, w] of d.workouts) if (w.ownerId === id) d.workouts.delete(wid);
+      publish(LEADERBOARD_TOPIC);
       (await cookies()).delete(UID_COOKIE);
     },
 
@@ -305,6 +308,31 @@ export function mockBackend(): Backend {
           };
         }),
       };
+    },
+
+    async getLeaderboard(tab) {
+      const me = await uid();
+      return community.leaderboard(tab, me ? db().profiles.get(me) ?? null : null);
+    },
+    async getWeeklyChallenge() {
+      return community.weeklyChallenge(await uid());
+    },
+    async getHistory() {
+      const me = await uid();
+      return me ? community.history(me) : [];
+    },
+    async getFriends() {
+      const me = await uid();
+      return me ? community.friends(me) : null;
+    },
+    async addFriend(code) {
+      return community.addFriend(await requireUid(), code);
+    },
+    async respondFriend(userId, accept) {
+      community.respondFriend(await requireUid(), userId, accept);
+    },
+    async removeFriend(userId) {
+      community.removeFriend(await requireUid(), userId);
     },
   };
 }

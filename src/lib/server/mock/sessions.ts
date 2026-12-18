@@ -2,7 +2,7 @@ import "server-only";
 import { indexAt } from "@/lib/timeline";
 import type { SessionState } from "@/lib/types";
 import type { ControlAction } from "../backend";
-import { db, positionMs, type MockSession } from "./store";
+import { db, finishPositionMs, positionMs, type MockSession } from "./store";
 import { publish, sessionTopic } from "./bus";
 import { finalize } from "./finalize";
 
@@ -57,7 +57,8 @@ export function control(s: MockSession, action: ControlAction, actorId: string) 
     }
     Object.assign(s, { clockOffsetMs: Math.min(target, s.totalMs), clockAnchorAt: now });
   } else if (action === "end") {
-    Object.assign(s, { status: "ended", endedAt: now, clockOffsetMs: pos, clockRunning: false });
+    // An end at the natural finish lands exactly on it (FINISH_GRACE_MS, like 0008 in SQL).
+    Object.assign(s, { status: "ended", endedAt: now, clockOffsetMs: finishPositionMs(s, now), clockRunning: false });
     log("end");
     // Finalise everyone still in the class (partial XP), like control_session('end') in SQL.
     for (const p of db().participants.filter((x) => x.sessionId === s.id && !x.finishedAt)) finalize(s.id, p.userId);

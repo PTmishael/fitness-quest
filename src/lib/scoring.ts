@@ -15,6 +15,12 @@ export const XP_PER_LEVEL = 1000;
 /** Rep sanity: more than this many reps per second of step time is flagged. */
 export const MAX_REPS_PER_SECOND = 2;
 export const MAX_REPS_TARGET_FACTOR = 3;
+/**
+ * A finish within this much of the total, while the clock runs, counts as the
+ * natural finish (device clock estimates can be a few ms ahead of the server).
+ * Mirrors session_finish_position_ms() in 0008_finish_grace.sql.
+ */
+export const FINISH_GRACE_MS = 1500;
 
 export interface RunInput {
   timeline: TimelineItem[];

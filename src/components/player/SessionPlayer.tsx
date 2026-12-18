@@ -8,6 +8,7 @@ import { choosePowerUpAction, completeAction, reportRepsAction, skipStepAction }
 import { activated, cues, stopSpeech, unlockAudio } from "@/lib/client/cueEngine";
 import { useSessionClock } from "@/lib/client/useSessionClock";
 import { useWakeLock } from "@/lib/client/useWakeLock";
+import { notifyLeaderboard } from "@/lib/client/leaderboardLive";
 import { cuesBetween, type Cue } from "@/lib/cueplan";
 import { signalFor, SIGNAL_VAR } from "@/lib/signals";
 import { formatClock, indexAt } from "@/lib/timeline";
@@ -81,18 +82,20 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
     if (n > 0) void reportRepsAction(state.id, idx, n);
   }, [role, state.id]);
 
-  const finish = useCallback(async () => {
+  const finish = useCallback(async (manual = false) => {
     if (finishing.current) return;
     finishing.current = true;
     setEnding(true);
-    stopSpeech();
+    if (manual) stopSpeech(); // a natural finish lets "Session complete" play out
     if (role === "host") {
       apply(await controlClassAction(state.id, "end"));
+      notifyLeaderboard(); // everyone in the class was just scored
       router.refresh();
       return;
     }
     flushReps(lastIdx.current);
     await completeAction(state.id); // server computes XP from the server clock
+    notifyLeaderboard();
     router.replace(`/play/${state.id}/summary`);
   }, [role, state.id, apply, router, flushReps]);
 
@@ -103,7 +106,10 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
       // First tick after a fresh start counts as crossing 0:00 (so "Let's go" fires);
       // a late join / resume mid-session has no previous position → no cue storm.
       const prev = prevPos.current ?? (p < 1500 ? -1 : null);
-      if (state.status === "live" && state.running && prev !== null) {
+      // "ended" counts too: when the coach's screen ends the class a moment before ours
+      // crosses 0:00 left, we still owe the final chime / "Session complete" (once —
+      // prevPos is cleared below). An early end is a big jump, so it fires nothing.
+      if (((state.status === "live" && state.running) || state.status === "ended") && prev !== null) {
         for (const c of cuesBetween(tl, prev, p, state.totalMs)) fire(c);
       }
       prevPos.current = state.status === "live" ? p : null;
@@ -196,7 +202,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
 
   const endLabel = role === "host" ? t.player.endClass : t.player.endSession;
   const endButton = (
-    <button type="button" onClick={() => void finish()} disabled={ending}
+    <button type="button" onClick={() => void finish(true)} disabled={ending}
       className="btn min-h-16 grow border-2 border-rest bg-rest/15 text-lg text-ink sm:grow-0 sm:px-10">
       {ending ? t.player.saving : endLabel}
     </button>

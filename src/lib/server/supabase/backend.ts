@@ -3,8 +3,15 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
 import type { Backend, HostView, ProfilePatch } from "../backend";
-import type { PlayerView, PowerUp, PowerUpResult, Profile, RunResult, SessionState, SessionStatus, TimelineItem, Workout, WorkoutBlock } from "@/lib/types";
+import type { PlayerView, PowerUp, PowerUpResult, Profile, RunResult, SessionMode, SessionState, SessionStatus, TimelineItem, Workout, WorkoutBlock } from "@/lib/types";
 import type { ClassReportData } from "@/lib/report";
+import { topWithPinned, type BoardRow, type BoardView, type FriendsView, type HistoryItem, type WeeklyChallenge, type AddFriendResult } from "@/lib/leaderboard";
+
+const toBoardRow = (r: Row): BoardRow => ({
+  rank: Number(r.rank), userId: r.user_id as string, displayName: r.display_name as string, avatarHue: Number(r.avatar_hue),
+  xp: Number(r.xp), sessions: Number(r.sessions), streak: Number(r.streak), badges: Number(r.badges), verified: r.verified !== false,
+  ...(r.challenge_progress !== undefined ? { challenge: Number(r.challenge_progress) } : {}),
+});
 
 async function client() {
   const store = await cookies();
@@ -331,6 +338,79 @@ export function supabaseBackend(): Backend {
           powerUp: p.power_up as PowerUp | null, effort: p.effort_rating as number | null,
         })),
       };
+    },
+
+    async getLeaderboard(tab): Promise<BoardView> {
+      const sb = await client();
+      const me = await this.currentUser();
+      if (tab === "friends") {
+        if (!me) return { tab, rows: [], pinned: null, hiddenBecause: null, total: 0 };
+        const { data } = await sb.rpc("leaderboard_friends");
+        const rows = ((data ?? []) as Row[]).map(toBoardRow).sort((a, b) => a.rank - b.rank);
+        return { tab, hiddenBecause: null, ...topWithPinned(rows, me.id) };
+      }
+      // Public views (0004): only public, on-leaderboard profiles; safe columns only.
+      const view = tab === "week" ? "leaderboard_week" : "leaderboard_all_time";
+      const cols = "rank, user_id, display_name, avatar_hue, xp, sessions, streak, badges, verified" + (tab === "week" ? ", challenge_progress" : "");
+      if (tab === "week") await sb.rpc("ensure_weekly_challenge");
+      const [{ data: top, count }, mine] = await Promise.all([
+        sb.from(view).select(cols, { count: "exact" }).order("rank").order("user_id").limit(10),
+        me ? sb.from(view).select(cols).eq("user_id", me.id).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      const rows = ((top ?? []) as unknown as Row[]).map(toBoardRow);
+      const my = mine.data ? toBoardRow(mine.data as unknown as Row) : null;
+      return {
+        tab, rows, total: count ?? rows.length,
+        pinned: my && !rows.some((r) => r.userId === my.userId) ? my : null,
+        hiddenBecause: !me ? null : !me.onLeaderboard ? "left" : me.visibility === "private" ? "private" : me.visibility === "friends" ? "friends" : null,
+      };
+    },
+
+    async getWeeklyChallenge() {
+      const { data, error } = await (await client()).rpc("weekly_challenge");
+      return error || !data ? null : (data as WeeklyChallenge);
+    },
+
+    async getHistory(): Promise<HistoryItem[]> {
+      const { data } = await (await client()).rpc("my_history", { p_limit: 20 });
+      return ((data ?? []) as Row[]).map((r) => ({
+        sessionId: r.session_id as string, workoutTitle: r.workout_title as string, mode: r.mode as SessionMode,
+        finishedAt: Date.parse(r.finished_at as string), xp: Number(r.xp), completedPct: Number(r.completed_pct),
+        verified: r.verified !== false, powerUp: (r.power_up as PowerUp | null) ?? null,
+      }));
+    },
+
+    async getFriends(): Promise<FriendsView | null> {
+      const sb = await client();
+      const { data: { user } } = await sb.auth.getUser();
+      if (!user) return null;
+      const [{ data: p }, { data }] = await Promise.all([
+        sb.from("profiles").select("friend_code").eq("id", user.id).single(),
+        sb.rpc("my_friends"),
+      ]);
+      return {
+        code: (p?.friend_code as string) ?? "",
+        entries: ((data ?? []) as Row[]).map((r) => ({
+          userId: r.user_id as string, displayName: r.display_name as string, avatarHue: Number(r.avatar_hue),
+          status: r.status as "friend" | "incoming" | "outgoing",
+        })),
+      };
+    },
+
+    async addFriend(code) {
+      const { data, error } = await (await client()).rpc("add_friend", { p_code: code });
+      if (error) throw error;
+      return data as AddFriendResult;
+    },
+
+    async respondFriend(userId, accept) {
+      const { error } = await (await client()).rpc("respond_friend", { p_user: userId, p_accept: accept });
+      if (error) throw error;
+    },
+
+    async removeFriend(userId) {
+      const { error } = await (await client()).rpc("remove_friend", { p_user: userId });
+      if (error) throw error;
     },
   };
 }

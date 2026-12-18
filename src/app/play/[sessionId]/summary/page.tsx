@@ -40,12 +40,12 @@ export default async function SummaryPage({ params }: { params: Promise<{ sessio
       {!full && <p className="text-muted">{t.summary.partialBody}</p>}
       <section className="card flex flex-col items-center gap-1 text-center" aria-label={t.summary.xpEarned}>
         <p className="text-sm font-bold uppercase tracking-wide text-muted">{t.summary.xpEarned}</p>
-        <p className="text-7xl font-black tabular-nums text-accent">+{D(r.xp)}</p>
+        <p dir="ltr" className="text-7xl font-black tabular-nums text-accent">+{D(r.xp)}</p>
       </section>
       <section className="card">
         <dl className="flex flex-col gap-2">
           {rows.filter(([, v]) => v > 0).map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd className="font-bold tabular-nums">+{D(v)}</dd></div>
+            <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd dir="ltr" className="font-bold tabular-nums">+{D(v)}</dd></div>
           ))}
         </dl>
       </section>
@@ -74,6 +74,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ sessio
         <p className="card !py-4 font-bold"><span aria-hidden>{POWER_ICON[r.powerUp]} </span>{t.summary.powerUpUsed(t.power[r.powerUp])}</p>
       )}
       {!r.verified && <p className="card text-prepare">{t.summary.unverified}</p>}
+      <Link href="/community" className="btn btn-secondary">{t.home.openCommunity}</Link>
       <Link href="/" className="btn btn-primary">{t.summary.home}</Link>
     </div>
   );

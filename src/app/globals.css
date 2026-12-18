@@ -107,3 +107,9 @@
   0% { transform: translateY(12px); opacity: 0; }
   100% { transform: translateY(0); opacity: 1; }
 }
+/* A leaderboard row that just changed: one soft accent fade. */
+@keyframes fq-flash {
+  0% { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--color-accent) 30%, transparent); }
+  100% { box-shadow: inset 0 0 0 100vmax transparent; }
+}
+.fq-flash { animation: fq-flash 1.6s ease-out; }

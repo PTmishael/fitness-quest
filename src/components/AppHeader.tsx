@@ -23,6 +23,10 @@ export async function AppHeader({ me }: { me: Profile | null }) {
         {me?.role === "trainer" && (
           <Link href="/coach" className="btn btn-ghost !min-h-12 !px-3 max-sm:hidden">{t.nav.coach}</Link>
         )}
+        <Link href="/community" aria-label={t.nav.community} title={t.nav.community}
+          className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-full px-3 font-bold hover:bg-surface-2">
+          <span aria-hidden className="text-xl sm:hidden">🏆</span><span className="max-sm:hidden">{t.nav.community}</span>
+        </Link>
         <LanguageToggle />
         {me && (
           <Link href="/me" aria-label={t.nav.me} className="inline-flex size-12 items-center justify-center rounded-full">

@@ -51,6 +51,8 @@ position_ms = clock_offset_ms + (clock_running ? now() - clock_anchor_at : 0)
 | `0004_leaderboard_views_realtime.sql` | safe leaderboard views/functions, roster, realtime publication |
 | `0005_builder.sql` | `save_workout()` (atomic, SECURITY INVOKER) and the publish guard trigger |
 | `0006_scoring_ui.sql` | `choose_power_up()` with server-checked timing, team-boost count in `session_state()`, effort rating on finished runs only |
+| `0007_community.sql` | friend codes; friendships writable only through `add_friend` / `respond_friend` / `remove_friend`; `my_friends()`, `leaderboard_friends()` (redefined), `weekly_challenge()` (counts only), `my_history()` |
+| `0008_finish_grace.sql` | `session_finish_position_ms()`: an end within 1.5 s of the total counts as the natural finish (used by `control_session` and `finalize_participant`) |
 | `../seed.sql` | **generated** from `src/lib/seed.ts` (`npm run seed:gen`) |
 
 `supabase/test/run.sh` (`npm run db:test`) applies a small Supabase stub, all migrations, the seed, and `10_scenarios.sql` to a throwaway local Postgres. It asserts partial XP, idempotent completion, RLS denials, rep-sanity flagging, host skip and pause, and that account deletion removes leaderboard rows.
@@ -83,6 +85,12 @@ Finishing goes through `completeAction` → `backend.completeSession`, which sco
 - `src/lib/report.ts` turns the raw class facts into the coach report: joined, stayed, average completion and effort, drop-off block, attendance per block, top scores. Both backends return the same raw facts (`getClassReport`), so the summary maths is written and tested once.
 - The summary page reads the saved run (`getRunResult`), including lifetime XP for the level ring.
 
+## Community
+
+- `src/lib/leaderboard.ts` holds the shared rules: ranking (XP, then sessions, then earliest finish, with SQL `rank()` ties), top 10 plus your pinned row, and the weekly challenge rotation. The SQL views and the Demo store both follow it; `npm run db:parity` loads the same seed into Postgres and checks the boards, challenge progress and friend codes match the Demo store row for row.
+- Live updates reuse the hint-then-reread design: `notifyLeaderboard()` sends "changed" on the `leaderboard` broadcast channel (or `/api/leaderboard/stream` in Demo mode), and open boards re-read from the server.
+- The Community page shows the challenge card, the three tabs, friends (code, requests, list) on the Friends tab, and your own history.
+
 ## i18n
 
 All copy lives in `src/i18n/en.ts`. `ar.ts` is type-checked against it, so a missing key fails the build. `<html lang dir>` is set on the server from a cookie (falling back to Accept-Language). Layout uses logical properties (`ms-`/`pe-`/`start`), so RTL mirrors itself. Arabic-Indic numerals are opt-in. Codes, emails and passwords stay LTR (`dir="ltr"` or `<bdi>`).
@@ -93,4 +101,4 @@ All copy lives in `src/i18n/en.ts`. `ar.ts` is type-checked against it, so a mis
 2. **Builder** ✅: list (duplicate / archive / publish) → edit blocks and steps → template generator → live total with ±3 min warning → auto-balance → simulator → publish → open class (code + QR + roster + start/pause)
 3. **Session player** ✅: countdown ring, signals, Web Audio, SpeechSynthesis, haptics, wake lock, reps mode, TV mode, live sync
 4. **Scoring UI** ✅: power-ups between blocks, team-boost banner, level ring, one-tap effort rating, coach report (`/coach/class/[id]/report`) and recent classes
-5. Community: leaderboards (week/all-time/friends) live, weekly challenge, history
+5. **Community** ✅: leaderboards (week / all-time / friends) with live updates and your pinned row, weekly challenge, friend requests, history

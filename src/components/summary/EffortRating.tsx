@@ -26,7 +26,7 @@ export function EffortRating({ sessionId, initial }: { sessionId: string; initia
           const on = value === n;
           return (
             <button key={n} type="button" role="radio" aria-checked={on} aria-label={`${n} — ${label}`} onClick={() => pick(n)}
-              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 transition-colors ${on ? "bg-accent text-canvas" : "bg-surface-2"}`}>
+              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-2 transition-colors ${on ? "bg-accent text-accent-ink" : "bg-surface-2"}`}>
               <span aria-hidden className="text-2xl leading-none">{FACES[i]}</span>
               <span className="text-sm font-extrabold tabular-nums">{d(String(n))}</span>
             </button>

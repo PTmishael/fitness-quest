@@ -186,3 +186,84 @@ do $$ declare sid uuid; sid2 uuid; r jsonb; n int; begin
   assert (complete_session(sid2) ->> 'powerUpXp')::int = 25, 'team boost +25 xp';
 end $$;
 reset role;
+
+-- ── Slice 5: friends need consent; friends board; challenge; history ──
+-- (athlete e001 was deleted above; use the trainer e002 and seeded athletes)
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);
+set role authenticated;
+do $$ declare st text; code_swift text; code_me text; begin
+  -- direct writes are gone: no self-accepted friendships
+  begin
+    insert into friendships (user_id, friend_id, accepted)
+    values ('00000000-0000-4000-8000-00000000e002', '00000000-0000-4000-8000-000000000101', true);
+    raise exception 'direct friendship insert should be denied';
+  exception when insufficient_privilege then null; end;
+  select friend_code into code_me from profiles where id = '00000000-0000-4000-8000-00000000e002';
+  assert code_me ~ '^[0-9A-F]{8}$', 'own friend code';
+  assert add_friend(code_me) = 'self', 'cannot add yourself';
+  assert add_friend('nope') = 'not_found', 'unknown code';
+  code_swift := friend_code_for('00000000-0000-4000-8000-000000000101');
+  assert add_friend(lower(substr(code_swift, 1, 4)) || '-' || substr(code_swift, 5)) = 'requested', 'request sent (code is case/dash-insensitive)';
+  assert (select status from my_friends() where user_id = '00000000-0000-4000-8000-000000000101') = 'outgoing', 'outgoing listed';
+  -- not a friend yet → Swift Falcon is not on my friends board
+  assert not exists (select 1 from leaderboard_friends() where user_id = '00000000-0000-4000-8000-000000000101'), 'pending ≠ friend';
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000101', false);
+set role authenticated;
+do $$ begin
+  assert (select status from my_friends() where user_id = '00000000-0000-4000-8000-00000000e002') = 'incoming', 'incoming listed';
+  perform respond_friend('00000000-0000-4000-8000-00000000e002', true);
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);
+set role authenticated;
+do $$ declare r jsonb; n int; begin
+  assert exists (select 1 from leaderboard_friends() where user_id = '00000000-0000-4000-8000-000000000101'), 'accepted → on friends board';
+  assert (select rank from leaderboard_friends() where user_id = '00000000-0000-4000-8000-000000000101') = 1, 'Swift Falcon leads this week';
+  perform remove_friend('00000000-0000-4000-8000-000000000101');
+  assert not exists (select 1 from my_friends()), 'unfriended';
+
+  r := weekly_challenge();
+  assert r ->> 'kind' in ('sessions', 'minutes', 'xp') and (r ->> 'target')::int > 0, 'challenge shape';
+  assert (r ->> 'progress')::int <= (r ->> 'target')::int, 'progress capped at target';
+  assert (r ->> 'active')::int >= 1, 'someone is active this week';
+  assert not (r ? 'users'), 'no per-user data in the challenge';
+
+  select count(*) into n from my_history();
+  assert n >= 3, 'history lists own finished runs (got ' || n || ')';
+  assert (select bool_and(finished_at is not null) from my_history()), 'only finished runs';
+end $$;
+reset role;
+
+-- ── Finish grace (0008): a finish within 1.5 s of the total counts as the full run ──
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);
+set role authenticated;
+do $$ declare sid uuid; r jsonb; tot int; begin
+  sid := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  perform control_session(sid, 'start');
+  reset role;
+  select total_ms into tot from sessions where id = sid;
+  update sessions set clock_anchor_at = now() - make_interval(secs => (tot - 500) / 1000.0) where id = sid;
+  update session_participants set joined_at = now() - make_interval(secs => tot / 1000.0) where session_id = sid;
+  set role authenticated;
+  r := complete_session(sid);
+  assert (r ->> 'completedPct')::numeric = 100, 'complete 0.5 s early credits the whole run (got ' || (r ->> 'completedPct') || ')';
+
+  sid := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  perform control_session(sid, 'start');
+  reset role;
+  update sessions set clock_anchor_at = now() - make_interval(secs => (tot - 500) / 1000.0) where id = sid;
+  set role authenticated;
+  perform control_session(sid, 'end');
+  assert (select clock_offset_ms from sessions where id = sid) = tot, 'end 0.5 s early snaps the clock to the total';
+
+  sid := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  perform control_session(sid, 'start');
+  reset role;
+  update sessions set clock_anchor_at = now() - make_interval(secs => (tot - 5000) / 1000.0) where id = sid;
+  set role authenticated;
+  perform control_session(sid, 'end');
+  assert (select clock_offset_ms from sessions where id = sid) < tot - 4000, 'an end 5 s early stays early';
+end $$;
+reset role;

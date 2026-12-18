@@ -129,6 +129,7 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
   const low = rel.find(c => c.k === 'tone' && c.v === 220);
   assert(low && Math.abs(low.s - 16) <= 0.4, 'low tone at rest start (16 s)');
   const chime = rel.filter(c => c.k === 'tone' && c.v === 523);
+  if (!(chime.length && Math.abs(chime[chime.length - 1].s - 32) <= 0.5)) console.log('   cue log tail:', JSON.stringify(rel.slice(-12).map(c => [c.s, c.k, c.v])));
   assert(chime.length && Math.abs(chime[chime.length - 1].s - 32) <= 0.5, 'chime at the end');
   const says = rel.filter(c => c.k === 'say').map(c => `${c.s}s "${c.v}"`);
   console.log('   voice:', says.join(' · '));

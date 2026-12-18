@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useState, useTransition } from "react";
+import { notifyLeaderboard } from "@/lib/client/leaderboardLive";
 import { deleteAccountAction, setNumeralsAction, updateProfileAction, type FormState } from "@/app/actions";
 import type { Profile } from "@/lib/types";
 import { useI18n } from "./I18nProvider";
@@ -17,6 +18,8 @@ function Toggle({ name, label, defaultChecked }: { name: string; label: string; 
 export function ProfileForm({ me }: { me: Profile }) {
   const { t, locale, arabicIndic } = useI18n();
   const [state, action, pending] = useActionState<FormState, FormData>(updateProfileAction, undefined);
+  // Name / visibility / leave-leaderboard changes: tell open leaderboards to re-read.
+  useEffect(() => { if (state?.info === "saved") notifyLeaderboard(); }, [state]);
   const [confirm, setConfirm] = useState("");
   const [numPending, startNum] = useTransition();
   return (

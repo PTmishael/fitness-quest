@@ -2,6 +2,7 @@ import "server-only";
 import { IS_DEMO } from "@/lib/env";
 import type { ClassListItem, Locale, PlayerView, PowerUp, PowerUpResult, Profile, Role, RunResult, SessionState, TimelineItem, Visibility, Workout, WorkoutStatus } from "@/lib/types";
 import type { ClassReportData } from "@/lib/report";
+import type { AddFriendResult, BoardTab, BoardView, FriendsView, HistoryItem, WeeklyChallenge } from "@/lib/leaderboard";
 
 export type SignInResult = { ok: true } | { ok: false; error: "invalid" };
 export type SignUpResult = { ok: true; needsConfirmation?: boolean } | { ok: false; error: "exists" | "weak" };
@@ -76,6 +77,15 @@ export interface Backend {
   listMyClasses(): Promise<ClassListItem[]>;
   /** Coach: raw facts for the post-session report (host only). */
   getClassReport(sessionId: string): Promise<ClassReportData | null>;
+
+  /** Community (§6). Public fields only; ranks computed server-side. */
+  getLeaderboard(tab: BoardTab): Promise<BoardView>;
+  getWeeklyChallenge(): Promise<WeeklyChallenge | null>;
+  getHistory(): Promise<HistoryItem[]>;
+  getFriends(): Promise<FriendsView | null>;
+  addFriend(code: string): Promise<AddFriendResult>;
+  respondFriend(userId: string, accept: boolean): Promise<void>;
+  removeFriend(userId: string): Promise<void>;
 }
 
 export async function backend(): Promise<Backend> {

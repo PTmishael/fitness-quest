@@ -133,7 +133,11 @@ const xpOf = async p => (await p.locator('section[aria-label="XP earned"] p').nt
   await A.screenshot({ path: (process.env.SHOTS_DIR || '/tmp/') + 'summary.png', fullPage: true });
 
   // ── Coach report ──
-  await h.getByText('Class finished.').waitFor({ timeout: 10000 });
+  await h.getByText('Class finished.').first().waitFor({ timeout: 10000 });
+  const fin = await h.evaluate(() => [...document.querySelectorAll('h1')].filter(e => e.textContent === 'Class finished.')
+    .map(e => { let n = e; const path = []; while (n && n !== document.body) { path.push(n.tagName + (n.hidden ? '[hidden]' : '') + (getComputedStyle(n).display === 'none' ? '{none}' : '')); n = n.parentElement; } return path.join('<'); }));
+  // Seen once, not reproduced since: two host headings at once. Print where they sit if it recurs.
+  if (fin.length > 1) console.log('DEBUG two headings:', JSON.stringify(fin));
   await h.getByRole('link', { name: 'View class report' }).click();
   await h.waitForURL('**/report');
   const stat = async label => (await h.locator('.card', { has: h.getByText(label, { exact: true }) }).first().locator('p').nth(1).textContent()).trim();

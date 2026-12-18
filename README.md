@@ -40,5 +40,6 @@ Open http://localhost:3000. Without Supabase environment variables the app start
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run seed:gen` | regenerate `supabase/seed.sql` from `src/lib/seed.ts` |
 | `npm run db:test` | apply migrations, seed and scenario tests to a local Postgres (needs `psql`/`createdb`) |
-| `npm run test:unit` | cue-timing rules (beeps, voice, no overlap), power-up timing, and the coach-report maths |
-| `npm run e2e` | browser tests: auth/join, builder, and a live class with coach + 3 athletes (sync, cues, XP, TV mode, Arabic/RTL, 375 px), and power-ups → summary → coach report. Start a fresh Demo-mode server first; set `BASE_URL` if it isn't on :3000 |
+| `npm run test:unit` | cue-timing rules (beeps, voice, no overlap), power-up timing, the coach-report maths, and leaderboard ranking / pinning / challenge rotation |
+| `npm run db:parity` | load the seed into a throwaway Postgres and check the SQL leaderboards match the Demo store row for row |
+| `npm run e2e` | browser tests: community (live leaderboard, pinned row, friends, privacy, history), auth/join, builder, and a live class with coach + 3 athletes (sync, cues, XP, TV mode, Arabic/RTL, 375 px), and power-ups → summary → coach report. Start a **fresh** Demo-mode server first (the community test expects the untouched seed); set `BASE_URL` if it isn't on :3000 |

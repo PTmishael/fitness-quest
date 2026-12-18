@@ -1,7 +1,7 @@
 import "server-only";
 import { nextStreak, repsAreImplausible, scoreRun, streakBonus, isoWeekStart } from "@/lib/scoring";
 import type { RunResult } from "@/lib/types";
-import { db, positionMs } from "./store";
+import { db, finishPositionMs } from "./store";
 import { LEADERBOARD_TOPIC, publish, sessionTopic } from "./bus";
 
 /** Demo-mode twin of finalize_participant() in 0003_trusted_functions.sql. Server-side only. */
@@ -18,7 +18,7 @@ export function finalize(sessionId: string, userId: string): RunResult & { alrea
   const w = d.workouts.get(s.workoutId);
   if (!w || (w.status !== "published" && w.status !== "archived")) { flags.push("unpublished_workout"); verified = false; }
 
-  const pos = positionMs(s, now);
+  const pos = finishPositionMs(s, now);
   const skipped = new Set(
     d.events.filter((e) => e.sessionId === sessionId && (e.type === "skip_step" || e.type === "skip_block") && (e.userId === null || e.userId === userId))
       .map((e) => e.stepIndex as number),

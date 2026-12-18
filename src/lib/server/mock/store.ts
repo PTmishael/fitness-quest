@@ -5,6 +5,7 @@ import {
   seedHistory, seedWorkout,
 } from "@/lib/seed";
 import { buildTimeline, timelineTotalMs } from "@/lib/timeline";
+import { FINISH_GRACE_MS } from "@/lib/scoring";
 import type { PowerUp, Profile, SessionMode, SessionStatus, TimelineItem, Workout } from "@/lib/types";
 
 /**
@@ -109,4 +110,10 @@ export const newId = () => randomUUID();
 export function positionMs(s: MockSession, now = Date.now()) {
   const live = s.clockRunning && s.clockAnchorAt !== null ? now - s.clockAnchorAt : 0;
   return Math.min(s.totalMs, s.clockOffsetMs + live);
+}
+
+/** Where a run that finishes now ends: snaps to the total at the natural finish (FINISH_GRACE_MS). */
+export function finishPositionMs(s: MockSession, now = Date.now()) {
+  const pos = positionMs(s, now);
+  return s.clockRunning && s.totalMs - pos <= FINISH_GRACE_MS ? s.totalMs : pos;
 }
