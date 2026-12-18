@@ -1,0 +1,139 @@
+-- Scenario tests for the trusted functions + RLS. Each block raises on failure.
+\set coach   '''00000000-0000-4000-8000-000000000001'''
+\set athlete '''00000000-0000-4000-8000-00000000e001'''
+\set cheat   '''00000000-0000-4000-8000-00000000e002'''
+
+insert into auth.users (id, raw_user_meta_data, is_anonymous) values
+  (:athlete, '{"display_name":"Test Runner"}', true),
+  (:cheat,   '{"display_name":"Rep Machine","role":"trainer"}', false);
+
+-- Seed sanity
+do $$ begin
+  assert (select count(*) from profiles where role = 'athlete') = 7, 'athlete profiles';
+  assert (select role from profiles where id = '00000000-0000-4000-8000-00000000e002') = 'trainer', 'role from metadata';
+  assert (select total_ms from sessions where join_code = '246810') = 3000000, 'seed session is 50:00';
+  assert (select jsonb_array_length(timeline) from sessions where join_code = '246810') = 81, 'timeline items';
+  assert (select count(*) from leaderboard_all_time) = 6, 'six seeded athletes on all-time board';
+  assert (select count(*) from challenges) = 1, 'weekly challenge exists';
+end $$;
+
+-- ── Class flow: coach starts, athlete joins, ends at 20:00 ──
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e001', false);
+select join_session('246810') is not null as joined;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
+set role authenticated;
+select control_session('00000000-0000-4000-8000-0000000000c1', 'start') ->> 'status' as started;
+reset role;
+-- fast-forward the authoritative clock and the join time by 20 minutes
+update sessions set clock_anchor_at = now() - interval '20 minutes' where id = '00000000-0000-4000-8000-0000000000c1';
+update session_participants set joined_at = now() - interval '20 minutes' where user_id = :athlete;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e001', false);
+do $$ declare r jsonb; begin
+  r := complete_session('00000000-0000-4000-8000-0000000000c1');
+  raise notice 'partial result: %', r;
+  assert (r ->> 'stepXp')::int = 1185, 'step xp at 20:00 (got ' || (r ->> 'stepXp') || ')';
+  assert (r ->> 'blockBonus')::int = 100, 'two blocks completed';
+  assert (r ->> 'streakBonus')::int = 10, 'day-one streak bonus';
+  assert (r ->> 'xp')::int = 1295, 'total partial xp';
+  assert (r ->> 'verified')::boolean, 'verified';
+  assert r -> 'newBadges' ? 'first_session', 'first_session badge reported';
+  -- second call is idempotent
+  assert (complete_session('00000000-0000-4000-8000-0000000000c1') ->> 'alreadyFinished')::boolean, 'idempotent';
+end $$;
+
+-- ── RLS ──
+do $$ begin
+  begin
+    insert into xp_ledger (user_id, amount, reason) values ('00000000-0000-4000-8000-00000000e001', 9999, 'step');
+    raise exception 'xp_ledger insert should be denied';
+  exception when insufficient_privilege then null; end;
+  begin
+    update profiles set role = 'trainer' where id = '00000000-0000-4000-8000-00000000e001';
+    raise exception 'role escalation should be denied';
+  exception when insufficient_privilege then null; end;
+  assert (select count(*) from profiles) = 1, 'can only see own profile';
+  assert (select count(*) from xp_ledger) = 3, 'can only see own ledger rows';
+  assert exists (select 1 from leaderboard_week where display_name = 'Test Runner' and xp = 1295), 'on weekly board';
+  assert (select count(*) from workouts where status <> 'published') = 0, 'no drafts visible';
+  begin
+    update workouts set title = 'hacked';
+    assert not found, 'athlete cannot edit workouts';
+  end;
+end $$;
+reset role;
+
+-- ── Anti-cheat: absurd rep count flags the run as unverified ──
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);
+set role authenticated;
+do $$ declare sid uuid; r jsonb; begin
+  sid := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  perform control_session(sid, 'start');
+  insert into session_events (session_id, user_id, type, step_index, payload)
+  values (sid, '00000000-0000-4000-8000-00000000e002', 'rep_count', 10, '{"reps": 999}');
+  r := complete_session(sid);
+  assert not (r ->> 'verified')::boolean, 'rep sanity should flag';
+  assert r -> 'flags' ? 'rep_sanity', 'flag recorded';
+  assert (r ->> 'xp')::int = 0, 'no time elapsed → no xp';
+end $$;
+reset role;
+
+-- ── Host skip: skipped steps earn nothing; skip_block jumps to next block ──
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
+set role authenticated;
+do $$ declare sid uuid; st jsonb; begin
+  sid := open_session('00000000-0000-4000-8000-0000000000a1', 'class');
+  assert (select join_code from sessions where id = sid) ~ '^[0-9]{6}$', 'join code format';
+  perform control_session(sid, 'start');
+  st := control_session(sid, 'skip_block');
+  assert (st ->> 'positionMs')::int between 480000 and 481000, 'skip_block lands on skill block (' || (st ->> 'positionMs') || ')';
+  st := control_session(sid, 'pause');
+  assert not (st ->> 'running')::boolean, 'paused';
+  st := control_session(sid, 'end');
+  assert st ->> 'status' = 'ended', 'ended';
+end $$;
+reset role;
+
+-- ── Account deletion removes leaderboard entries ──
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e001', false);
+set role authenticated;
+select delete_my_account();
+reset role;
+do $$ begin
+  assert not exists (select 1 from leaderboard_week where display_name = 'Test Runner'), 'deleted user gone from board';
+  assert not exists (select 1 from xp_ledger where user_id = '00000000-0000-4000-8000-00000000e001'), 'ledger rows removed';
+end $$;
+
+-- ── Builder: atomic save, owner-only, publish guard, alt constraint ──
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);  -- "Rep Machine" is a trainer
+set role authenticated;
+do $$ declare wid uuid; sid uuid; begin
+  insert into workouts (owner_id, title) values ('00000000-0000-4000-8000-00000000e002', 'Mine') returning id into wid;
+  begin
+    update workouts set status = 'published' where id = wid;
+    raise exception 'publishing empty workout should fail';
+  exception when invalid_parameter_value then null; end;
+  perform save_workout(wid, '{"title":"Quick 10","targetSeconds":600,"blocks":[{"id":"11111111-1111-4111-8111-111111111111","kind":"main","title":"A","rounds":2,"restBetweenStepsSeconds":15,"steps":[{"id":"22222222-2222-4222-8222-222222222222","name":"Squats","type":"time","durationSeconds":40,"intensity":"medium","equipment":["mat"]},{"id":"33333333-3333-4333-8333-333333333333","name":"Jumps","type":"time","durationSeconds":30,"intensity":"hard","isHighImpact":true,"lowImpactAlternative":"Step-ups"}]}]}');
+  assert (select count(*) from workout_steps st join workout_blocks b on b.id = st.block_id where b.workout_id = wid) = 2, 'steps saved';
+  assert (select equipment from workout_steps where id = '22222222-2222-4222-8222-222222222222') = '{mat}', 'equipment saved';
+  update workouts set status = 'published' where id = wid;
+  assert (select published_at is not null from workouts where id = wid), 'published_at set';
+  sid := open_session(wid, 'class');
+  assert (select jsonb_array_length(timeline) = 7 and total_ms = 185000 from sessions where id = sid),
+    'timeline: 4 steps + 3 rests = 3:05';
+  -- high-impact step without an alternative is rejected, and the whole save rolls back
+  begin
+    perform save_workout(wid, '{"title":"Broken","blocks":[{"id":"44444444-4444-4444-8444-444444444444","kind":"main","title":"B","steps":[{"id":"55555555-5555-4555-8555-555555555555","name":"Burpees","type":"time","durationSeconds":30,"intensity":"hard","isHighImpact":true}]}]}');
+    raise exception 'missing alternative should fail';
+  exception when check_violation then null; end;
+  assert (select title from workouts where id = wid) = 'Quick 10', 'failed save rolled back';
+  -- someone else's workout
+  begin
+    perform save_workout('00000000-0000-4000-8000-0000000000a1', '{"title":"hijack","blocks":[]}');
+    raise exception 'saving another coach''s workout should fail';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;

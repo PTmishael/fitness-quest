@@ -1,0 +1,76 @@
+import "server-only";
+import { IS_DEMO } from "@/lib/env";
+import type { Locale, PlayerView, Profile, Role, RunResult, SessionState, TimelineItem, Visibility, Workout, WorkoutStatus } from "@/lib/types";
+
+export type SignInResult = { ok: true } | { ok: false; error: "invalid" };
+export type SignUpResult = { ok: true; needsConfirmation?: boolean } | { ok: false; error: "exists" | "weak" };
+export type JoinResult = { ok: true; sessionId: string } | { ok: false; error: "not_found" | "ended" };
+
+export interface LobbyView {
+  state: SessionState;
+  workoutTitle: string;
+  roster: { displayName: string; avatarHue: number }[];
+}
+
+export type WorkoutBody = Pick<Workout, "title" | "description" | "targetSeconds" | "blocks">;
+export type ControlAction = "start" | "pause" | "resume" | "skip_step" | "skip_block" | "end";
+
+export interface HostView extends LobbyView {
+  timeline: TimelineItem[];
+  isHost: boolean;
+}
+
+export type ProfilePatch = Partial<
+  Pick<Profile, "displayName" | "realName" | "showRealName" | "visibility" | "onLeaderboard" | "locale" | "readinessConfirmedAt">
+>;
+
+/**
+ * The one seam between UI and data. Two implementations:
+ *   - mock:     in-memory store inside the Next.js server process (Demo mode)
+ *   - supabase: Postgres + Auth; all writes that matter go through the
+ *               security-definer functions in supabase/migrations/0003.
+ * UI code (server components, server actions, route handlers) only talks to this.
+ */
+export interface Backend {
+  currentUser(): Promise<Profile | null>;
+  signIn(email: string, password: string): Promise<SignInResult>;
+  signUp(input: { email: string; password: string; displayName: string; role: Role; locale: Locale }): Promise<SignUpResult>;
+  signInAsGuest(displayName: string, locale: Locale): Promise<Profile>;
+  signOut(): Promise<void>;
+  updateProfile(patch: ProfilePatch): Promise<Profile>;
+  deleteAccount(): Promise<void>;
+
+  peekSession(code: string): Promise<"lobby" | "live" | "paused" | "ended" | null>;
+  joinSession(code: string): Promise<JoinResult>;
+  getLobby(sessionId: string): Promise<LobbyView | null>;
+
+  listMyWorkouts(): Promise<Workout[]>;
+  /** Owner-only. */
+  getWorkout(id: string): Promise<Workout | null>;
+  createWorkout(body: WorkoutBody): Promise<string>;
+  /** Atomic replace of title/target/blocks/steps. Returns updatedAt. */
+  saveWorkout(id: string, body: WorkoutBody): Promise<string>;
+  setWorkoutStatus(id: string, status: WorkoutStatus): Promise<void>;
+
+  /** Opens a class on a published workout: 6-digit code + frozen timeline. */
+  openClass(workoutId: string): Promise<string>;
+  getHostView(sessionId: string): Promise<HostView | null>;
+  controlSession(sessionId: string, action: ControlAction): Promise<SessionState>;
+
+  /** Members only (host or participant). */
+  getSessionState(sessionId: string): Promise<SessionState | null>;
+  getPlayerView(sessionId: string): Promise<PlayerView | null>;
+  /** Athlete-reported facts. The server timestamps them and they can only REMOVE credit (skip) or raise flags (reps). */
+  recordEvent(sessionId: string, e: { type: "skip_step"; stepIndex: number } | { type: "rep_count"; stepIndex: number; reps: number }): Promise<void>;
+  /** Finish your own run: XP computed server-side from the server clock. Idempotent. */
+  completeSession(sessionId: string): Promise<RunResult>;
+  /** Persisted result of your run (for reloads of the summary screen). */
+  getRunResult(sessionId: string): Promise<RunResult | null>;
+}
+
+export async function backend(): Promise<Backend> {
+  if (IS_DEMO) return (await import("./mock/backend")).mockBackend();
+  return (await import("./supabase/backend")).supabaseBackend();
+}
+
+export type { Visibility };

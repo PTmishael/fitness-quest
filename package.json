@@ -1,0 +1,35 @@
+{
+  "name": "fitness-quest",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "seed:gen": "tsx scripts/gen-seed.mts",
+    "db:test": "bash supabase/test/run.sh",
+    "e2e": "node tests/e2e/auth-join.cjs && node tests/e2e/builder.cjs && node tests/e2e/player.cjs",
+    "test:unit": "tsx scripts/test-cues.mts"
+  },
+  "dependencies": {
+    "@supabase/ssr": "0.12.7",
+    "@supabase/supabase-js": "2.120.1",
+    "next": "16.5.3",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "^22",
+    "@types/qrcode": "^1.5.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "playwright": "^1.63.0",
+    "tailwindcss": "4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "5.9.3"
+  }
+}

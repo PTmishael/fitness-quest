@@ -1,0 +1,63 @@
+# Decisions
+
+Where the spec was ambiguous I picked an option and kept going. Each one can be reversed.
+
+| # | Decision | Why |
+|---|---|---|
+| D-01 | **Next.js 16** (current stable), Tailwind **v4** with `@theme` tokens, TypeScript 5.9 (not 7). | Latest stable. Next 16 renames `middleware` to `proxy.ts`. TS 7 isn't supported by Next's tooling yet. |
+| D-02 | Demo mode keeps its store **in the Next.js server process** (on `globalThis`), not in `localStorage`. | Two browser windows must share one class. It also keeps XP calculation off the client even in Demo mode. |
+| D-03 | Join codes are **6 digits** (not alphanumeric). | The spec asks for a big *numeric* keypad. 1M codes is plenty, since uniqueness only applies to sessions that haven't ended. |
+| D-04 | **No in-app QR scanner.** The QR encodes `/join?code=123456`, and the phone's own camera opens it pre-filled. | Every phone camera reads QR codes. This avoids camera permissions and a heavy scanner library (better Lighthouse score). |
+| D-05 | Guests use **Supabase anonymous sign-in**. Upgrading to an account keeps the same user ID, so XP carries over. | Real auth identity, so RLS works the same for guests. Requires "Allow anonymous sign-ins" in Supabase Auth. |
+| D-06 | Anonymous display names look like "Swift Falcon" and are generated in the user's language. Real name is opt-in (`show_real_name`). | §6: anonymous by default. |
+| D-07 | Prototype: anyone can sign up as a **Coach** (role from sign-up metadata, set once by the DB trigger). Users can't change their role afterwards (column grant). Guests who upgrade stay athletes. | Simplest working setup. In production, coach access would be granted by invite or admin. |
+| D-08 | Readiness is confirmed **once per account** (`readiness_confirmed_at`), not before every session. | §9 says "first-run screen". |
+| D-09 | A session freezes a **copy of the timeline** when it opens. | Later edits can't change a running class or rewrite XP after the fact. |
+| D-10 | Rest steps (`type = rest` and auto-inserted rests) earn **0 XP**. The XP formula uses only work steps. | "Completed step duration" with rest included would reward waiting. |
+| D-11 | A step counts as completed only when the **server clock** has passed its end. There's no partial credit for the step in progress when you end early. | Can't be gamed, and it matches "completed_step_duration". |
+| D-12 | Late joiners get credit only for steps that **start after they joined**. | Fair, and the server can check it. |
+| D-13 | A day counts toward the streak only if the session completed **at least one full block**. The streak bonus (10 × days, max 100) is paid **once per day**. | Stops someone from farming the streak bonus by opening and closing sessions. |
+| D-14 | Repair token: if the last active day was **2 days ago** (one missed day) and no token has been spent this ISO week, the streak continues. Streaks show as 0 on read once the gap is too large. | §5. "Week" means the ISO week, Monday 00:00 UTC. |
+| D-15 | "Full 50" badge = 100% of work steps completed in a session of at least 47 minutes. "Consistent" = 5 sessions in the current ISO week. | Allows for workouts a coach trims slightly below 50:00. |
+| D-16 | Power-ups: **double XP** applies to the *next* block. **+30 s rest** is a personal time-out: in a class it doesn't move the shared clock, and in solo play it adds 30 s. **Team boost** gives the chooser +25 XP and shows a banner to the class. One per session, logged in `session_participants.power_up` and the ledger. | The shared clock must stay identical for everyone. |
+| D-17 | Unverified (flagged) XP is **stored and shown, but not ranked** on leaderboards. Rows show a verified ✓ only when every run in the window is clean. | §6: honest leaderboard without silently discarding data. |
+| D-18 | Weekly challenge rotates by ISO week number between **3 sessions / 120 minutes / 2,500 XP**. Created lazily by `ensure_weekly_challenge()`. | §6: "one auto-generated goal". |
+| D-19 | The Friends tab ranks **this week** among accepted friends whose visibility is public or friends. | More motivating than all-time, as the spec notes. |
+| D-20 | Leaderboard views run with owner rights (`security_invoker = false`) **on purpose**. They are the only public window and select a fixed, safe column list. | The Supabase linter will warn about this. That's expected. |
+| D-21 | Arabic shows **Latin digits by default**. Arabic-Indic numerals are a toggle on the profile page (when the UI is in Arabic). Codes, emails and passwords always render LTR. | Common in Gulf fitness apps. §8 makes it optional. |
+| D-22 | The template is **bilingual data** (exercise names in EN + AR), instantiated in the coach's language. Exercise names a coach authors are content, not UI copy, so they are not in the dictionary. | §8 "all UI strings through a dictionary" applies to UI copy. |
+| D-23 | Main block (20:00) = **three 6:40 "Arena" blocks** so the template generator matches "Warm-up / 3 main blocks / finisher / cool-down". | Reconciles §2 with the §3 table. Total is exactly 50:00, checked in tests. |
+| D-24 | Accent colour is **violet** `#a78bfa`, separate from the four signal colours (green/amber/red/blue). | An accent that looks like a signal colour would read as a cue during a session. |
+| D-25 | No web fonts. System UI stack with Arabic fallbacks. | Lighthouse ≥ 90 and works offline. |
+
+## Slice 2 — builder
+
+| # | Decision | Why |
+|---|---|---|
+| D-26 | The builder **autosaves** 1.2 s after the last edit and shows "Saving… / All changes saved / Unsaved changes". It also warns before you leave with unsaved edits. Publish and Open class save first. | Fewer lost edits than a Save button. |
+| D-27 | Each save sends the **whole workout document** to `save_workout()`, which replaces blocks and steps in one transaction. It runs with the caller's rights (`SECURITY INVOKER`), so RLS still checks ownership. The server cleans and clamps the document first. | Atomic and simple. A bad save rolls back completely (DB-tested). |
+| D-28 | **Published workouts stay editable.** Classes that are already open keep their frozen timeline (D-09). Edits only apply to classes opened afterwards. | Coaches fix typos all the time, and running classes stay unaffected. |
+| D-29 | **Auto-balance** adjusts inter-step rest, preferring main, finisher and skill blocks, clamped to 0–300 s. Any leftover too small to spread across rest slots goes into the **final step's duration**, so the total lands exactly on target. If rests hit their limits, it says how much the coach still needs to change. | "Hit 50:00" means exactly 50:00. |
+| D-30 | You can only **publish** with a title, at least one exercise, a named exercise, a target rep count for reps exercises, and a low-impact alternative for every high-impact one. Drafts can be saved with issues. | §9 safety rule, enforced in the UI, the server action and the DB (CHECK constraint + publish trigger). |
+| D-31 | Switching an exercise to **Rest** sets it to easy and not high-impact, and hides intensity and alternative. | Rest can't be high-impact. |
+| D-32 | The **simulator** has its own local clock (1×/4×/16×/60×, scrub, previous/next exercise, skip block, Esc to close) and no audio or XP. It renders the same `PlayerFrame` component the live player will use. | What the coach previews is exactly what athletes will see. |
+| D-33 | Block colours in the builder are muted violets and greys, **never** the signal colours. | Avoids confusion with the session signals. |
+| D-34 | The host screen refreshes every 2 s for now. Realtime broadcast replaces this in slice 3. The QR code is generated server-side as SVG (black on white for reliable scanning). | It works today, and live sync gets built properly with the player. |
+| D-35 | There's no delete for workouts, only **archive** (read-only until restored). | The spec lists archive. Past sessions still reference the workout. |
+
+## Slice 3 — session player
+
+| # | Decision | Why |
+|---|---|---|
+| D-36 | In a class, the **coach owns the shared clock**: pause, skip step, skip block and end class. An athlete's "Skip" is **personal**: that step is marked skipped and earns no XP, but their clock stays on the class clock. Athletes always have Pause hidden and End visible. | Every screen in the room has to show the same time. Athletes still get one-tap control over their own effort. |
+| D-37 | **End never asks twice.** An athlete's End saves their run straight away, with partial XP from the server (D-11), and opens the summary. The coach's End finishes the class for everyone and scores every participant. | §9. Scoring is idempotent, so a double tap does no harm. |
+| D-38 | **Cue timing** (`src/lib/cueplan.ts`, unit-tested): beeps at 3, 2 and 1 s before every transition (a higher final beep at 1 s); a rising chime when a block or the session ends; a low tone when rest starts. Voice: the exercise name at the start of each work step, "Halfway" (steps ≥ 20 s), "Ten seconds" (≥ 25 s), "Next: …" 8 s before the end (≥ 15 s), and "Rest. Next: …" at the start of each rest (≥ 6 s). | Short steps get fewer words, so the voice never talks over the beeps. |
+| D-39 | **Voice and beeps never overlap**: voice lines are timed outside each 3-second beep window, and any speech still running is cancelled before a beep. | §4 "must not overlap". |
+| D-40 | **Cues only fire for time that actually passes.** If the clock jumps more than 1.5 s (a skip, a resync after a sleeping tab, a late join), nothing replays. | Waking a phone shouldn't trigger a burst of old beeps. |
+| D-41 | Sound, voice and haptics are **three separate toggles**, saved on the device (`localStorage`). Browsers only allow audio after a tap, so the lobby has a **Sound check** button that unlocks it, and any tap in the player also does. | §4 "muted independently". |
+| D-42 | **Live sync**: the client measures its clock offset from the server (half the round trip), then counts locally between updates. A state change sends a "changed" hint (Supabase Realtime broadcast, or server-sent events in Demo mode), and clients then re-read the state from the server. Clients also resync every 10 s. | A broadcast can't set anyone's clock, and late joiners compute their position from the same anchor. Replaces the 2 s polling from D-34. |
+| D-43 | **Reps mode**: the tap button counts locally for instant feedback and reports the total once per step. The server never uses reps for XP, only to flag implausible counts (D-17). | Reps can't be verified, so they're for motivation only. |
+| D-44 | **Modify** (the low-impact alternative) opens with a tap or a sideways swipe on the exercise, and closes when the step changes. Its label is "Modify", never "easier". | §9 tone. |
+| D-45 | **TV mode** turns on with `?mode=tv` or the 📺 button. It tries to go fullscreen, but a browser refusal is harmless. It shows the block, exercise, a timer at 30 % of the screen height, what's next, and a shared class progress bar. | Readable from 4–5 m. Fullscreen needs a tap, so the URL alone gives the layout without fullscreen. |
+| D-46 | **Wake lock** is held while the class is live and taken again when the tab comes back. Where the browser doesn't support it, the player works normally without it. | §4 graceful fallback. |
+| D-47 | The **summary page re-reads the saved result** from the server rather than receiving it from the player. | It reloads correctly and can't be edited in the URL. |
