@@ -216,7 +216,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
           <span className="truncate">{item?.blockTitle ?? view.workoutTitle}</span>
           {state.joinCode && <bdi className="ms-auto rounded-full bg-white/10 px-4 py-1 tabular-nums">{t.player.code(d(state.joinCode))}</bdi>}
           <span className={state.joinCode ? "" : "ms-auto"}>{t.player.athletes(state.participants)}</span>
-          <button type="button" onClick={toggleTv} className="btn !min-h-12 bg-white/10 !px-4 text-[2vmin]">{t.player.exitTv}</button>
+          <button type="button" onClick={toggleTv} className="btn bg-white/10 !px-4 text-[2vmin]">{t.player.exitTv}</button>
         </div>
         <div className="flex grow flex-col items-center justify-center text-center">
           {boostBanner && <p role="status" className="mb-[2vmin] rounded-full bg-accent/20 px-[3vmin] py-[1vmin] text-[3.5vmin] font-bold text-accent">{t.player.boostBanner}</p>}

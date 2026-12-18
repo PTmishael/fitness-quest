@@ -267,3 +267,116 @@ do $$ declare sid uuid; r jsonb; tot int; begin
   assert (select clock_offset_ms from sessions where id = sid) < tot - 4000, 'an end 5 s early stays early';
 end $$;
 reset role;
+
+-- ── Hardening (0009): trainer-only workouts, least privilege, XP-farming caps, parallel runs ──
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e001', false);  -- athlete
+set role authenticated;
+do $$ begin
+  begin
+    insert into workouts (owner_id, title) values ('00000000-0000-4000-8000-00000000e001', 'Sneaky');
+    raise exception 'athlete created a workout';
+  exception when insufficient_privilege then null; end;
+  begin
+    truncate xp_ledger;
+    raise exception 'truncate allowed';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into session_events (session_id, user_id, type, server_ts)
+    values ('00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-00000000e001', 'skip_step', now() - interval '1 day');
+    raise exception 'client set server_ts';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);  -- trainer
+set role authenticated;
+do $$ declare wid uuid; sid uuid; r jsonb; begin
+  insert into workouts (owner_id, title) values ('00000000-0000-4000-8000-00000000e002', 'Tiny blocks') returning id into wid;
+  perform save_workout(wid, '{"title":"Tiny blocks","targetSeconds":300,"blocks":[
+    {"id":"61111111-1111-4111-8111-111111111111","kind":"main","title":"A","rounds":1,"restBetweenStepsSeconds":0,"steps":[{"id":"62222222-2222-4222-8222-222222222222","name":"Tap","type":"time","durationSeconds":5,"intensity":"easy"}]},
+    {"id":"63333333-3333-4333-8333-333333333333","kind":"main","title":"B","rounds":1,"restBetweenStepsSeconds":0,"steps":[{"id":"64444444-4444-4444-8444-444444444444","name":"Tap","type":"time","durationSeconds":5,"intensity":"easy"}]},
+    {"id":"65555555-5555-4555-8555-555555555555","kind":"main","title":"C","rounds":1,"restBetweenStepsSeconds":0,"steps":[{"id":"66666666-6666-4666-8666-666666666666","name":"Tap","type":"time","durationSeconds":5,"intensity":"easy"}]}]}');
+  update workouts set status = 'published' where id = wid;
+  sid := open_session(wid, 'solo');
+  perform control_session(sid, 'start');
+  reset role;
+  update sessions set clock_anchor_at = now() - interval '60 seconds' where id = sid;
+  update session_participants set joined_at = now() - interval '60 seconds' where session_id = sid;
+  set role authenticated;
+  r := complete_session(sid);
+  assert (r ->> 'blocksCompleted')::int = 3, 'three tiny blocks completed';
+  assert (r ->> 'blockBonus')::int = 15, 'block bonus capped at 15 credited seconds (got ' || (r ->> 'blockBonus') || ')';
+end $$;
+reset role;
+
+insert into auth.users (id, raw_user_meta_data) values ('00000000-0000-4000-8000-00000000e003', '{"display_name":"Two Tabs"}');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e003', false);
+set role authenticated;
+do $$ declare a uuid; b uuid; c uuid; r jsonb; begin
+  a := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  b := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  perform control_session(a, 'start');
+  perform control_session(b, 'start');
+  reset role;
+  update sessions set clock_anchor_at = now() - interval '10 minutes' where id in (a, b);
+  update session_participants set joined_at = now() - interval '10 minutes' where session_id in (a, b);
+  set role authenticated;
+  r := complete_session(a);
+  assert (r ->> 'verified')::boolean, 'first run verified';
+  r := complete_session(b);
+  assert not (r ->> 'verified')::boolean and r -> 'flags' ? 'overlapping_runs', 'parallel run flagged (got ' || (r ->> 'flags') || ')';
+
+  -- a later run that doesn't overlap stays verified
+  reset role;
+  update session_participants set finished_at = now() - interval '30 minutes', joined_at = now() - interval '40 minutes'
+   where user_id = '00000000-0000-4000-8000-00000000e003';
+  set role authenticated;
+  c := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  perform control_session(c, 'start');
+  reset role;
+  update sessions set clock_anchor_at = now() - interval '10 minutes' where id = c;
+  update session_participants set joined_at = now() - interval '10 minutes' where session_id = c;
+  set role authenticated;
+  r := complete_session(c);
+  assert (r ->> 'verified')::boolean, 'sequential run verified (got ' || (r ->> 'flags') || ')';
+end $$;
+reset role;
+
+-- ── Privacy (0009): classmates can't read each other's runs; effort ratings stay private ──
+insert into auth.users (id, raw_user_meta_data) values ('00000000-0000-4000-8000-00000000e004', '{"display_name":"Classmate"}');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);  -- trainer hosts
+set role authenticated;
+select set_config('fq.sid', open_session((select id from workouts where title = 'Tiny blocks'), 'class')::text, false);
+reset role;
+insert into session_participants (session_id, user_id, finished_at, effort_rating) values
+  (current_setting('fq.sid')::uuid, '00000000-0000-4000-8000-00000000e003', now(), 3),
+  (current_setting('fq.sid')::uuid, '00000000-0000-4000-8000-00000000e004', now(), 5);
+insert into session_events (session_id, user_id, type, step_index, payload)
+values (current_setting('fq.sid')::uuid, '00000000-0000-4000-8000-00000000e004', 'rep_count', 0, '{"reps":3}');
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e003', false);
+set role authenticated;
+do $$ declare n int; sid uuid := current_setting('fq.sid')::uuid; begin
+  select count(*) into n from session_participants where session_id = sid;
+  assert n = 1, 'athlete sees only their own participant row (got ' || n || ')';
+  select count(*) into n from session_events where session_id = sid;
+  assert n = 0, 'athlete cannot see a classmate''s events (got ' || n || ')';
+  begin
+    perform effort_rating from session_participants limit 1;
+    raise exception 'effort_rating readable';
+  exception when insufficient_privilege then null; end;
+  assert my_effort(sid) = 3, 'own rating via my_effort()';
+  begin
+    perform class_effort(sid);
+    raise exception 'athlete read the class effort';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);  -- host
+set role authenticated;
+do $$ declare r jsonb; n int; sid uuid := current_setting('fq.sid')::uuid; begin
+  select count(*) into n from session_participants where session_id = sid;
+  assert n = 2, 'host sees both athletes (got ' || n || ')';
+  r := class_effort(sid);
+  assert (r ->> 'avg')::numeric = 4 and (r ->> 'rated')::int = 2, 'host gets only the average (got ' || r || ')';
+end $$;
+reset role;

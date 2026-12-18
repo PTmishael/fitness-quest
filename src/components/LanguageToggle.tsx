@@ -11,7 +11,7 @@ export function LanguageToggle() {
   return (
     <button
       type="button"
-      className="btn btn-secondary !min-h-12 !min-w-12 !px-3 text-base sm:!px-4"
+      className="btn btn-secondary !min-w-14 !px-3 text-base sm:!px-4"
       lang={other}
       aria-label={t.common.switchToLabel}
       disabled={pending}

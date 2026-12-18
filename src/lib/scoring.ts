@@ -81,10 +81,12 @@ export function scoreRun(r: RunInput): RunScore {
     stepXpRaw += inBlock;
     if (r.powerUp === "double_xp" && r.powerUpBlock === bi) powerUpXp += Math.round(inBlock);
   }
-  if (r.powerUp === "team_boost") powerUpXp += TEAM_BOOST_XP;
+  // Bonuses are capped at credited work seconds (0009_hardening.sql), so stacking
+  // tiny blocks or tiny sessions earns no more than ordinary training.
+  if (r.powerUp === "team_boost") powerUpXp += Math.min(TEAM_BOOST_XP, completedSeconds);
   return {
     stepXp: Math.round(stepXpRaw),
-    blockBonus: BLOCK_BONUS * blocksCompleted,
+    blockBonus: Math.min(BLOCK_BONUS * blocksCompleted, completedSeconds),
     powerUpXp,
     completedSeconds,
     workSecondsTotal,

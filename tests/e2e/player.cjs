@@ -110,7 +110,7 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
   await finisher.waitForURL('**/summary', { timeout: 30000 });
   const finXp = (await finisher.locator('section[aria-label="XP earned"] p').nth(1).textContent()).trim();
   log('finisher summary:', finXp, '| badges:', await finisher.locator('li').allTextContents());
-  assert(finXp === '+94', 'full XP 34 + block 50 + streak 10');
+  assert(finXp === '+70', 'full XP 34 + block 50 capped at 26 credited s + streak 10');
   await late.waitForURL('**/summary', { timeout: 10000 });
   const lateXp = (await late.locator('section[aria-label="XP earned"] p').nth(1).textContent()).trim();
   log('late joiner XP', lateXp, '(only steps that started after joining)');

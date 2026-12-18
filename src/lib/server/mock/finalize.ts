@@ -29,6 +29,15 @@ export function finalize(sessionId: string, userId: string): RunResult & { alrea
   const repsBad = d.events.some((e) => e.sessionId === sessionId && e.userId === userId && e.type === "rep_count" &&
     s.timeline[e.stepIndex ?? -1] && repsAreImplausible(Number(e.payload.reps), s.timeline[e.stepIndex as number]));
   if (repsBad) { flags.push("rep_sanity"); verified = false; }
+  // No parallel runs: verified runs overlapping this one can't together credit more
+  // work than the wall-clock span they cover (mirrors 0009_hardening.sql).
+  const others = d.participants.filter((o) => o.userId === userId && o.sessionId !== sessionId && o.verified && o.finishedAt && o.finishedAt > p.joinedAt);
+  if (others.length) {
+    const otherSecs = others.reduce((sum, o) => sum + d.ledger.filter((l) => l.sessionId === o.sessionId && l.userId === userId && l.reason === "step")
+      .reduce((a, l) => a + Number(l.detail.seconds ?? 0), 0), 0);
+    const start = Math.min(p.joinedAt, ...others.map((o) => o.joinedAt));
+    if (otherSecs > 0 && sc.completedSeconds + otherSecs > (now - start) / 1000 + 5) { flags.push("overlapping_runs"); verified = false; }
+  }
 
   const today = new Date(now).toISOString().slice(0, 10);
   const st = d.streaks.get(userId) ?? { currentDays: 0, longestDays: 0, lastActiveDate: null, repairUsedWeek: null };

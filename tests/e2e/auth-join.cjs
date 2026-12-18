@@ -57,7 +57,7 @@ const overflow = p => p.evaluate(() => document.documentElement.scrollWidth - do
   await ath.goto(BASE + '/me'); await ath.screenshot({ path: SHOTS + 'me-ar.png', fullPage: true });
   await ath.goto(BASE + '/'); await ath.screenshot({ path: SHOTS + 'home-ar.png' });
   // Clipped text check: any element whose text overflows its box horizontally
-  const clipped = await ath.evaluate(() => [...document.querySelectorAll('h1,h2,p,button,a,label,span')].filter(e => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible').map(e => e.textContent.slice(0, 30)));
+  const clipped = await ath.evaluate(() => [...document.querySelectorAll('h1,h2,p,button,a,label,span')].filter(e => !e.matches('[class*=sr-only]') && e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible').map(e => e.textContent.slice(0, 30)));
   console.log('clipped:', clipped);
 
   // Profile save in Arabic

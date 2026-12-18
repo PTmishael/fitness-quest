@@ -261,12 +261,14 @@ export function supabaseBackend(): Backend {
       const sb = await client();
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return null;
-      const [{ data: p }, { data: rows }, { data: badges }, { data: st }, { data: all }] = await Promise.all([
-        sb.from("session_participants").select("*").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle(),
+      const [{ data: p }, { data: rows }, { data: badges }, { data: st }, { data: all }, { data: effort }] = await Promise.all([
+        sb.from("session_participants").select("finished_at, xp_awarded, completed_pct, verified, flags, power_up")
+          .eq("session_id", sessionId).eq("user_id", user.id).maybeSingle(),
         sb.from("xp_ledger").select("amount, reason, detail").eq("session_id", sessionId),
         sb.from("user_badges").select("badge_code").eq("session_id", sessionId),
         sb.from("streaks").select("current_days").maybeSingle(),
         sb.from("xp_ledger").select("amount"), // RLS: own rows only
+        sb.rpc("my_effort", { p_session: sessionId }),
       ]);
       if (!p?.finished_at) return null;
       const L = (rows ?? []) as { amount: number; reason: string; detail: Record<string, number> }[];
@@ -278,7 +280,7 @@ export function supabaseBackend(): Backend {
         streak: st?.current_days ?? 0, verified: p.verified ?? true, flags: p.flags ?? [],
         newBadges: (badges ?? []).map((b) => b.badge_code as string),
         totalXp: (all ?? []).reduce((a, r) => a + (r.amount as number), 0),
-        effort: p.effort_rating ?? null, powerUp: (p.power_up as PowerUp | null) ?? null,
+        effort: (effort as number | null) ?? null, powerUp: (p.power_up as PowerUp | null) ?? null,
       };
     },
 
@@ -318,11 +320,12 @@ export function supabaseBackend(): Backend {
       const { data: s } = await sb.from("sessions")
         .select("id, host_id, status, started_at, ended_at, total_ms, timeline, workouts(title)").eq("id", sessionId).maybeSingle();
       if (!s || s.host_id !== user?.id) return null;
-      const [{ data: state }, { data: parts }, { data: roster }, { data: ends }] = await Promise.all([
+      const [{ data: state }, { data: parts }, { data: roster }, { data: ends }, { data: effort }] = await Promise.all([
         sb.rpc("session_state", { p_session: sessionId }),
-        sb.from("session_participants").select("user_id, joined_offset_ms, completed_pct, xp_awarded, verified, flags, power_up, effort_rating").eq("session_id", sessionId),
+        sb.from("session_participants").select("user_id, joined_offset_ms, completed_pct, xp_awarded, verified, flags, power_up").eq("session_id", sessionId),
         sb.rpc("session_roster", { p_session: sessionId }),
         sb.from("session_events").select("user_id, payload").eq("session_id", sessionId).eq("type", "end"),
+        sb.rpc("class_effort", { p_session: sessionId }),
       ]);
       const names = new Map(((roster ?? []) as Row[]).map((r) => [r.user_id as string, r]));
       const endAt = new Map(((ends ?? []) as Row[]).map((e) => [e.user_id as string, Number((e.payload as Row).positionMs)]));
@@ -335,8 +338,9 @@ export function supabaseBackend(): Backend {
           hue: (names.get(p.user_id as string)?.avatar_hue as number) ?? 0, joinedOffsetMs: p.joined_offset_ms as number,
           leftAtMs: endAt.get(p.user_id as string) ?? null, completedPct: p.completed_pct === null ? null : Number(p.completed_pct),
           xp: p.xp_awarded as number | null, verified: p.verified as boolean | null, flags: (p.flags as string[]) ?? [],
-          powerUp: p.power_up as PowerUp | null, effort: p.effort_rating as number | null,
+          powerUp: p.power_up as PowerUp | null,
         })),
+        effort: { avg: (effort as Row | null)?.avg == null ? null : Number((effort as Row).avg), rated: Number((effort as Row | null)?.rated ?? 0) },
       };
     },
 

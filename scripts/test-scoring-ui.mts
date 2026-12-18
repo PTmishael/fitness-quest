@@ -49,18 +49,19 @@ assert.equal(levelFor(2350).toNext, 650);
 // ── Report: completion, drop-off block, retention, top scores ──
 const person = (o: Partial<ReportPerson>): ReportPerson => ({
   userId: Math.random().toString(36), name: "A", hue: 0, joinedOffsetMs: 0, leftAtMs: total, completedPct: 100,
-  xp: 500, verified: true, flags: [], powerUp: null, effort: null, ...o,
+  xp: 500, verified: true, flags: [], powerUp: null, ...o,
 });
 const b3 = blockStartMs(tl, 3)!;
 const r: ClassReportData = {
   sessionId: "s", workoutTitle: "W", status: "ended", startedAt: 0, endedAt: 1, classEndMs: total, totalMs: total, timeline: tl,
   people: [
-    person({ name: "Full", xp: 900, effort: 4 }),
-    person({ name: "Left in block 3", leftAtMs: b3 + 60_000, completedPct: 40, xp: 400, effort: 2 }),
+    person({ name: "Full", xp: 900 }),
+    person({ name: "Left in block 3", leftAtMs: b3 + 60_000, completedPct: 40, xp: 400 }),
     person({ name: "Also block 3", leftAtMs: b3 + 90_000, completedPct: 45, xp: 420 }),
     person({ name: "Late", joinedOffsetMs: blockStartMs(tl, 2)! + 5_000, completedPct: 50, xp: 300 }),
     person({ name: "Cheat", xp: 5000, verified: false, flags: ["rep_sanity"] }),
   ],
+  effort: { avg: 3, rated: 2 },
 };
 const s = summarizeReport(r);
 assert.equal(s.joined, 5);

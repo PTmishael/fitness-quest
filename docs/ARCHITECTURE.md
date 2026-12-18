@@ -32,13 +32,15 @@ position_ms = clock_offset_ms + (clock_running ? now() - clock_anchor_at : 0)
 
 - XP is computed only in `finalize_participant()` (SQL) or `scoreRun()` (Demo mode, server-side). The client never sends XP or step durations.
 - A step counts as "completed" only if **the server clock** passed its end, it started after the participant joined, it isn't a rest, and it wasn't skipped. Ending early (for example at 20:00) therefore awards exact partial XP. The DB test checks this case: 1,295 XP.
-- Checks: the session must come from a published workout. Credited seconds can't exceed wall-clock time since joining. Rep counts above 2 per second, or above 3× the target, mark the run `verified = false`. Unverified XP is shown but **not ranked**.
+- Bonuses (block, team boost) are capped at the run's credited work seconds, so stacking tiny blocks or tiny sessions can't beat ordinary training.
+- Checks: the session must come from a published workout. Credited seconds can't exceed wall-clock time since joining, and verified runs that overlap in time can't together credit more work than the time they span (no parallel sessions). Rep counts above 2 per second, or above 3× the target, mark the run `verified = false`. Unverified XP is shown but **not ranked**.
 - `xp_ledger`, `streaks` and `user_badges` have no insert, update or delete grants for API roles. Only the SECURITY DEFINER functions write to them.
 
 ## Privacy
 
 - Clients can only read their own `profiles` row. Other users are visible only through `leaderboard_all_time`, `leaderboard_week`, `leaderboard_friends()` and `session_roster()`. These expose a fixed column set: name (real name only when opted in), avatar hue, XP, sessions, streak, badge count and verified.
 - The schema has **no** health or body columns at all.
+- Classmates can't read each other's runs: participant rows and events are visible only to their owner and the host. Effort ratings are not readable by any client; athletes get their own through `my_effort()`, hosts only the class average through `class_effort()`.
 - Private profiles and people who opted out never appear on boards. `delete_my_account()` deletes the auth user, and the delete cascades to remove every ledger and leaderboard row.
 
 ## Data model (supabase/migrations)
@@ -53,6 +55,7 @@ position_ms = clock_offset_ms + (clock_running ? now() - clock_anchor_at : 0)
 | `0006_scoring_ui.sql` | `choose_power_up()` with server-checked timing, team-boost count in `session_state()`, effort rating on finished runs only |
 | `0007_community.sql` | friend codes; friendships writable only through `add_friend` / `respond_friend` / `remove_friend`; `my_friends()`, `leaderboard_friends()` (redefined), `weekly_challenge()` (counts only), `my_history()` |
 | `0008_finish_grace.sql` | `session_finish_position_ms()`: an end within 1.5 s of the total counts as the natural finish (used by `control_session` and `finalize_participant`) |
+| `0009_hardening.sql` | bonus caps and the cross-run overlap check in `finalize_participant`; trainer-only workout inserts; participant rows and events readable only by their owner and the host; `my_effort()` / `class_effort()`; least-privilege grants |
 | `../seed.sql` | **generated** from `src/lib/seed.ts` (`npm run seed:gen`) |
 
 `supabase/test/run.sh` (`npm run db:test`) applies a small Supabase stub, all migrations, the seed, and `10_scenarios.sql` to a throwaway local Postgres. It asserts partial XP, idempotent completion, RLS denials, rep-sanity flagging, host skip and pause, and that account deletion removes leaderboard rows.

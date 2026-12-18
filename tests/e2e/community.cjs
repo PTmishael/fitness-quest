@@ -106,7 +106,7 @@ const has = async (p, name) => (await boardNames(p)).some(s => s.includes(name))
   // ── History ──
   const hist = (await F.getByRole('heading', { name: 'Your history' }).locator('..').locator('li').allTextContents()).map(s => s.replace(/\s+/g, ' '));
   log('history:', hist);
-  assert(hist.length === 1 && /Board test/.test(hist[0]) && /\+81/.test(hist[0]), 'history row: 16 s × 1.3 = 21 + block 50 + streak 10');
+  assert(hist.length === 1 && /Board test/.test(hist[0]) && /\+47/.test(hist[0]), 'history row: 16 s × 1.3 = 21 + block 50 capped at 16 credited s + streak 10');
 
   // ── Friends with consent ──
   await P.Ana.goto(BASE + '/community?tab=friends');

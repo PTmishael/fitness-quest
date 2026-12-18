@@ -304,9 +304,13 @@ export function mockBackend(): Backend {
           return {
             userId: p.userId, name: prof?.displayName ?? "—", hue: prof?.avatarHue ?? 0, joinedOffsetMs: p.joinedOffsetMs,
             leftAtMs: end ? Number(end.payload.positionMs) : null, completedPct: p.completedPct, xp: p.xpAwarded,
-            verified: p.verified, flags: p.flags, powerUp: p.powerUp, effort: p.effortRating,
+            verified: p.verified, flags: p.flags, powerUp: p.powerUp,
           };
         }),
+        effort: (() => {
+          const xs = d.participants.filter((p) => p.sessionId === sessionId && p.effortRating !== null).map((p) => p.effortRating as number);
+          return { avg: xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null, rated: xs.length };
+        })(),
       };
     },
 

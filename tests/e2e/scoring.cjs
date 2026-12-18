@@ -107,14 +107,15 @@ const xpOf = async p => (await p.locator('section[aria-label="XP earned"] p').nt
   for (const p of [A, B, C]) await p.waitForURL('**/summary', { timeout: 30000 });
   const [xa, xb, xc] = [await xpOf(A), await xpOf(B), await xpOf(C)];
   log('XP — Doubler', xa, '| Booster', xb, '| Rester', xc);
-  assert(xa === '+176', 'Doubler: 26 + 19.5 → 46 steps + 100 blocks + 10 streak + 20 double');
-  assert(xb === '+181', 'Booster: 46 + 100 + 10 + 25 team boost');
-  assert(xc === '+86', 'Rester: 26 + 50 + 10 (rested step not scored)');
+  // Bonuses are capped at credited work seconds (0009): 35 s of work → block bonus 35, not 100.
+  assert(xa === '+111', 'Doubler: 26 + 19.5 → 46 steps + 35 blocks (capped) + 10 streak + 20 double');
+  assert(xb === '+116', 'Booster: 46 + 35 + 10 + 25 team boost');
+  assert(xc === '+56', 'Rester: 26 + 20 (one block, capped at 20 s) + 10 (rested step not scored)');
   assert(await A.getByText('Power-up: Double XP').count() === 1, 'summary names the power-up');
 
   // Level ring
   const lvl = await A.locator('section[aria-label="Level 1"]').textContent();
-  assert(/824 XP to level 2/.test(lvl), 'level progress text: ' + lvl);
+  assert(/889 XP to level 2/.test(lvl), 'level progress text: ' + lvl);
   await A.waitForTimeout(1200);
   const dash = await A.locator('section[aria-label="Level 1"] circle').nth(1).evaluate(e => getComputedStyle(e).strokeDashoffset);
   log('level ring: Level 1, 824 XP to level 2 | ring dashoffset after fill', dash);

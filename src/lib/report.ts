@@ -13,7 +13,6 @@ export interface ReportPerson {
   verified: boolean | null;
   flags: string[];
   powerUp: PowerUp | null;
-  effort: number | null;
 }
 
 export interface ClassReportData {
@@ -27,6 +26,8 @@ export interface ClassReportData {
   totalMs: number;
   timeline: TimelineItem[];
   people: ReportPerson[];
+  /** Class-level only: individual ratings never leave the server (0009 class_effort). */
+  effort: { avg: number | null; rated: number };
 }
 
 export interface ReportSummary {
@@ -67,15 +68,14 @@ export function summarizeReport(r: ClassReportData): ReportSummary {
     if (!dropOff || count > dropOff.count) dropOff = { blockTitle: blocks.find((b) => b.blockIndex === bi)?.blockTitle ?? "", count };
   }
 
-  const efforts = ppl.map((p) => p.effort).filter((e): e is number => e !== null);
   const top = ppl.filter((p) => p.xp !== null && p.verified !== false)
     .sort((a, b) => (b.xp ?? 0) - (a.xp ?? 0) || left(b) - left(a)).slice(0, 3);
   return {
     joined: ppl.length,
     stayed: ppl.length - early.length,
     avgCompletion: avg(ppl.filter((p) => p.completedPct !== null).map((p) => p.completedPct!)),
-    avgEffort: avg(efforts),
-    rated: efforts.length,
+    avgEffort: r.effort.avg === null ? null : Math.round(r.effort.avg * 10) / 10,
+    rated: r.effort.rated,
     dropOff, retention, top,
     flagged: ppl.filter((p) => p.verified === false).length,
   };
