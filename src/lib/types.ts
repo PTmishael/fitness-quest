@@ -103,6 +103,8 @@ export interface SessionState {
   totalMs: number;
   serverNow: number;
   participants: number;
+  /** How many athletes have used "team boost" — drives the class banner. */
+  boosts: number;
 }
 
 /** Result of finishing a run — computed by the server only (finalize_participant / finalize()). */
@@ -119,6 +121,25 @@ export interface RunResult {
   verified: boolean;
   flags: string[];
   newBadges: string[];
+  /** Your lifetime XP after this run (levels every 1,000). */
+  totalXp: number;
+  effort: number | null;
+  powerUp: PowerUp | null;
+}
+
+export interface PowerUpResult {
+  power: PowerUp;
+  block: number;
+  /** extra_rest: the steps you rest through (no XP for those). */
+  skipped: number[];
+}
+
+export interface ClassListItem {
+  id: string;
+  workoutTitle: string;
+  status: SessionStatus;
+  createdAt: number;
+  participants: number;
 }
 
 /** Everything the player screen needs; timeline is the session's frozen copy. */
@@ -129,4 +150,7 @@ export interface PlayerView {
   isHost: boolean;
   joinedOffsetMs: number;
   finished: boolean;
+  /** Your power-up this session (null = still available). */
+  powerUp: PowerUp | null;
+  powerUpBlock: number | null;
 }

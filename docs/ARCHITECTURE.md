@@ -50,6 +50,7 @@ position_ms = clock_offset_ms + (clock_running ? now() - clock_anchor_at : 0)
 | `0003_trusted_functions.sql` | `handle_new_user`, `build_timeline`, `session_position_ms`, `session_state`, `peek_session`, `open_session`, `join_session`, `control_session`, `choose_power_up`, `finalize_participant`, `complete_session`, `ensure_weekly_challenge`, `delete_my_account` |
 | `0004_leaderboard_views_realtime.sql` | safe leaderboard views/functions, roster, realtime publication |
 | `0005_builder.sql` | `save_workout()` (atomic, SECURITY INVOKER) and the publish guard trigger |
+| `0006_scoring_ui.sql` | `choose_power_up()` with server-checked timing, team-boost count in `session_state()`, effort rating on finished runs only |
 | `../seed.sql` | **generated** from `src/lib/seed.ts` (`npm run seed:gen`) |
 
 `supabase/test/run.sh` (`npm run db:test`) applies a small Supabase stub, all migrations, the seed, and `10_scenarios.sql` to a throwaway local Postgres. It asserts partial XP, idempotent completion, RLS denials, rep-sanity flagging, host skip and pause, and that account deletion removes leaderboard rows.
@@ -76,6 +77,12 @@ The simulator and the live player both render `PlayerFrame`.
 
 Finishing goes through `completeAction` → `backend.completeSession`, which scores the run on the server (`finalize_participant` in SQL, or `mock/finalize.ts`, which mirrors it). The summary page reads the saved result.
 
+## Scoring UI
+
+- `src/lib/powerups.ts` decides when a power-up is offered and which picks the server accepts. `choose_power_up()` in SQL and the Demo backend apply the same rules.
+- `src/lib/report.ts` turns the raw class facts into the coach report: joined, stayed, average completion and effort, drop-off block, attendance per block, top scores. Both backends return the same raw facts (`getClassReport`), so the summary maths is written and tested once.
+- The summary page reads the saved run (`getRunResult`), including lifetime XP for the level ring.
+
 ## i18n
 
 All copy lives in `src/i18n/en.ts`. `ar.ts` is type-checked against it, so a missing key fails the build. `<html lang dir>` is set on the server from a cookie (falling back to Accept-Language). Layout uses logical properties (`ms-`/`pe-`/`start`), so RTL mirrors itself. Arabic-Indic numerals are opt-in. Codes, emails and passwords stay LTR (`dir="ltr"` or `<bdi>`).
@@ -85,5 +92,5 @@ All copy lives in `src/i18n/en.ts`. `ar.ts` is type-checked against it, so a mis
 1. **Auth + join + readiness** ✅
 2. **Builder** ✅: list (duplicate / archive / publish) → edit blocks and steps → template generator → live total with ±3 min warning → auto-balance → simulator → publish → open class (code + QR + roster + start/pause)
 3. **Session player** ✅: countdown ring, signals, Web Audio, SpeechSynthesis, haptics, wake lock, reps mode, TV mode, live sync
-4. Scoring pipeline + post-session summary, power-ups, badges, effort rating, trainer report
+4. **Scoring UI** ✅: power-ups between blocks, team-boost banner, level ring, one-tap effort rating, coach report (`/coach/class/[id]/report`) and recent classes
 5. Community: leaderboards (week/all-time/friends) live, weekly challenge, history

@@ -1,7 +1,7 @@
 "use server";
 
 import { backend } from "@/lib/server/backend";
-import type { RunResult } from "@/lib/types";
+import type { PowerUp, PowerUpResult, RunResult } from "@/lib/types";
 
 /** Personal "skip this one": removes credit for that step only. Never moves the shared clock. */
 export async function skipStepAction(sessionId: string, stepIndex: number) {
@@ -20,5 +20,28 @@ export async function completeAction(sessionId: string): Promise<RunResult | nul
     return await (await backend()).completeSession(sessionId);
   } catch {
     return null;
+  }
+}
+
+const POWERS = new Set<PowerUp>(["extra_rest", "double_xp", "team_boost"]);
+
+/** One power-up per run; the server checks the timing against its own clock and records it. */
+export async function choosePowerUpAction(sessionId: string, power: PowerUp, block: number): Promise<PowerUpResult | null> {
+  if (!POWERS.has(power) || !Number.isInteger(block)) return null;
+  try {
+    return await (await backend()).choosePowerUp(sessionId, power, block);
+  } catch {
+    return null;
+  }
+}
+
+/** One-tap effort rating (1–5) on your own finished run. */
+export async function rateEffortAction(sessionId: string, rating: number): Promise<boolean> {
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return false;
+  try {
+    await (await backend()).rateEffort(sessionId, rating);
+    return true;
+  } catch {
+    return false;
   }
 }

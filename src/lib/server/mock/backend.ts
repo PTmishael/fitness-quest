@@ -1,7 +1,9 @@
 import "server-only";
 import { cookies } from "next/headers";
 import type { Backend, HostView, LobbyView } from "../backend";
-import type { Profile } from "@/lib/types";
+import type { PowerUpResult, Profile } from "@/lib/types";
+import type { ClassReportData } from "@/lib/report";
+import { extraRestSteps, pickIsValid } from "@/lib/powerups";
 import { buildTimeline, timelineTotalMs } from "@/lib/timeline";
 import { checkPassword, db, hashPassword, newId, positionMs } from "./store";
 import { allocateJoinCode, control, stateOf } from "./sessions";
@@ -229,6 +231,7 @@ export function mockBackend(): Backend {
       return {
         state: stateOf(s), timeline: s.timeline, workoutTitle: d.workouts.get(s.workoutId)?.title ?? "",
         isHost: s.hostId === me && !p, joinedOffsetMs: p?.joinedOffsetMs ?? 0, finished: !!p?.finishedAt,
+        powerUp: p?.powerUp ?? null, powerUpBlock: p?.powerUpBlock ?? null,
       };
     },
 
@@ -247,6 +250,61 @@ export function mockBackend(): Backend {
 
     async getRunResult(sessionId) {
       return runResult(sessionId, await requireUid());
+    },
+
+    async choosePowerUp(sessionId, power, block): Promise<PowerUpResult> {
+      const me = await requireUid();
+      const d = db();
+      const s = d.sessions.get(sessionId);
+      const p = d.participants.find((x) => x.sessionId === sessionId && x.userId === me);
+      if (!s || !p || p.finishedAt || s.status !== "live") throw new Error("not in a live session");
+      if (p.powerUp) throw new Error("power-up already used");
+      if (!pickIsValid(s.timeline, positionMs(s), block)) throw new Error("no power-up on offer now");
+      const now = Date.now();
+      Object.assign(p, { powerUp: power, powerUpBlock: block });
+      const skipped = power === "extra_rest" ? extraRestSteps(s.timeline, block) : [];
+      for (const i of skipped) d.events.push({ sessionId, userId: me, type: "skip_step", stepIndex: i, payload: { reason: "extra_rest" }, at: now });
+      d.events.push({ sessionId, userId: me, type: "power_up", stepIndex: null, payload: { power, block }, at: now });
+      publish(sessionTopic(sessionId));
+      return { power, block, skipped };
+    },
+
+    async rateEffort(sessionId, rating) {
+      const me = await requireUid();
+      const p = db().participants.find((x) => x.sessionId === sessionId && x.userId === me && x.finishedAt);
+      if (!p) throw new Error("finish the session first");
+      p.effortRating = Math.min(5, Math.max(1, Math.round(rating)));
+    },
+
+    async listMyClasses() {
+      const me = await requireUid();
+      const d = db();
+      return [...d.sessions.values()].filter((s) => s.hostId === me)
+        .sort((a, b) => b.createdAt - a.createdAt).slice(0, 10)
+        .map((s) => ({
+          id: s.id, workoutTitle: d.workouts.get(s.workoutId)?.title ?? "", status: s.status, createdAt: s.createdAt,
+          participants: d.participants.filter((p) => p.sessionId === s.id).length,
+        }));
+    },
+
+    async getClassReport(sessionId): Promise<ClassReportData | null> {
+      const me = await uid();
+      const d = db();
+      const s = d.sessions.get(sessionId);
+      if (!s || s.hostId !== me) return null;
+      return {
+        sessionId, workoutTitle: d.workouts.get(s.workoutId)?.title ?? "", status: s.status,
+        startedAt: s.startedAt, endedAt: s.endedAt, classEndMs: positionMs(s), totalMs: s.totalMs, timeline: s.timeline,
+        people: d.participants.filter((p) => p.sessionId === sessionId).map((p) => {
+          const prof = d.profiles.get(p.userId);
+          const end = d.events.find((e) => e.sessionId === sessionId && e.userId === p.userId && e.type === "end");
+          return {
+            userId: p.userId, name: prof?.displayName ?? "—", hue: prof?.avatarHue ?? 0, joinedOffsetMs: p.joinedOffsetMs,
+            leftAtMs: end ? Number(end.payload.positionMs) : null, completedPct: p.completedPct, xp: p.xpAwarded,
+            verified: p.verified, flags: p.flags, powerUp: p.powerUp, effort: p.effortRating,
+          };
+        }),
+      };
     },
   };
 }

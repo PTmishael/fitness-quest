@@ -33,8 +33,19 @@ function tone(freq: number, start: number, dur: number, type: OscillatorType, pe
   osc.stop(t + dur + 0.02);
 }
 
+/**
+ * Speech and vibration need a tap on the page first (Chrome deprecates both
+ * without user activation). Until then the player stays visual-only; any tap
+ * on the player or the lobby's sound check unlocks them.
+ */
+export function activated() {
+  if (typeof navigator === "undefined") return false;
+  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  return ua ? ua.hasBeenActive : ctx !== null;
+}
+
 function vibrate(pattern: number | number[]) {
-  if (getCueSettings().haptics && typeof navigator !== "undefined" && "vibrate" in navigator) navigator.vibrate?.(pattern);
+  if (getCueSettings().haptics && activated() && "vibrate" in navigator) navigator.vibrate?.(pattern);
 }
 
 export const cues = {
@@ -54,7 +65,7 @@ export const cues = {
     vibrate([200]);
   },
   say(text: string, lang: string) {
-    if (!getCueSettings().voice || typeof speechSynthesis === "undefined") return;
+    if (!getCueSettings().voice || typeof speechSynthesis === "undefined" || !activated()) return;
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;

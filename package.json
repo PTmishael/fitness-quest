@@ -9,8 +9,8 @@
     "typecheck": "tsc --noEmit",
     "seed:gen": "tsx scripts/gen-seed.mts",
     "db:test": "bash supabase/test/run.sh",
-    "e2e": "node tests/e2e/auth-join.cjs && node tests/e2e/builder.cjs && node tests/e2e/player.cjs",
-    "test:unit": "tsx scripts/test-cues.mts"
+    "e2e": "node tests/e2e/auth-join.cjs && node tests/e2e/builder.cjs && node tests/e2e/player.cjs && node tests/e2e/scoring.cjs",
+    "test:unit": "tsx scripts/test-cues.mts && tsx scripts/test-scoring-ui.mts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

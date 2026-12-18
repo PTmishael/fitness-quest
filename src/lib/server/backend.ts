@@ -1,6 +1,7 @@
 import "server-only";
 import { IS_DEMO } from "@/lib/env";
-import type { Locale, PlayerView, Profile, Role, RunResult, SessionState, TimelineItem, Visibility, Workout, WorkoutStatus } from "@/lib/types";
+import type { ClassListItem, Locale, PlayerView, PowerUp, PowerUpResult, Profile, Role, RunResult, SessionState, TimelineItem, Visibility, Workout, WorkoutStatus } from "@/lib/types";
+import type { ClassReportData } from "@/lib/report";
 
 export type SignInResult = { ok: true } | { ok: false; error: "invalid" };
 export type SignUpResult = { ok: true; needsConfirmation?: boolean } | { ok: false; error: "exists" | "weak" };
@@ -66,6 +67,15 @@ export interface Backend {
   completeSession(sessionId: string): Promise<RunResult>;
   /** Persisted result of your run (for reloads of the summary screen). */
   getRunResult(sessionId: string): Promise<RunResult | null>;
+  /** One per session, recorded server-side; applies to `block` (the next block). */
+  choosePowerUp(sessionId: string, power: PowerUp, block: number): Promise<PowerUpResult>;
+  /** One-tap 1–5 effort, own finished run only. */
+  rateEffort(sessionId: string, rating: number): Promise<void>;
+
+  /** Coach: classes you hosted, newest first. */
+  listMyClasses(): Promise<ClassListItem[]>;
+  /** Coach: raw facts for the post-session report (host only). */
+  getClassReport(sessionId: string): Promise<ClassReportData | null>;
 }
 
 export async function backend(): Promise<Backend> {

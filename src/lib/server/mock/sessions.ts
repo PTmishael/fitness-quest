@@ -11,6 +11,7 @@ export function stateOf(s: MockSession): SessionState {
     id: s.id, status: s.status, joinCode: s.joinCode, mode: s.mode, positionMs: positionMs(s),
     running: s.clockRunning, totalMs: s.totalMs, serverNow: Date.now(),
     participants: db().participants.filter((p) => p.sessionId === s.id).length,
+    boosts: db().participants.filter((p) => p.sessionId === s.id && p.powerUp === "team_boost").length,
   };
 }
 

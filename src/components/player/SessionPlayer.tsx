@@ -4,19 +4,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { controlClassAction } from "@/app/coach/actions";
-import { completeAction, reportRepsAction, skipStepAction } from "@/app/play/actions";
-import { cues, stopSpeech, unlockAudio } from "@/lib/client/cueEngine";
+import { choosePowerUpAction, completeAction, reportRepsAction, skipStepAction } from "@/app/play/actions";
+import { activated, cues, stopSpeech, unlockAudio } from "@/lib/client/cueEngine";
 import { useSessionClock } from "@/lib/client/useSessionClock";
 import { useWakeLock } from "@/lib/client/useWakeLock";
 import { cuesBetween, type Cue } from "@/lib/cueplan";
 import { signalFor, SIGNAL_VAR } from "@/lib/signals";
 import { formatClock, indexAt } from "@/lib/timeline";
 import type { ControlAction } from "@/lib/server/backend";
-import type { PlayerView } from "@/lib/types";
+import type { PlayerView, PowerUp } from "@/lib/types";
+import { blockStartMs, EXTRA_REST_MS, offerFor } from "@/lib/powerups";
 import { useI18n } from "../I18nProvider";
 import { PlayerFrame } from "../PlayerFrame";
 import { CueToggles } from "./CueToggles";
 import { RepButton } from "./RepButton";
+import { POWER_ICON, PowerUpOffer } from "./PowerUpOffer";
 
 const TICK_MS = 100;
 
@@ -39,6 +41,16 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
   const [ending, setEnding] = useState(false);
   const [lateNote, setLateNote] = useState(view.joinedOffsetMs > 0 && role === "athlete");
   const [busy, setBusy] = useState(false);
+  const [power, setPower] = useState<{ power: PowerUp; block: number } | null>(
+    view.powerUp && view.powerUpBlock !== null ? { power: view.powerUp, block: view.powerUpBlock } : null);
+  const [dismissedOffer, setDismissedOffer] = useState<number | null>(null);
+  const [puBusy, setPuBusy] = useState(false);
+  const [puMissed, setPuMissed] = useState(false);
+  const [boostBanner, setBoostBanner] = useState(false);
+  // Browsers only allow sound/voice after a tap; reloads mid-class lose it.
+  const [soundReady, setSoundReady] = useState(true);
+  useEffect(() => { setSoundReady(activated()); }, []);
+  const seenBoosts = useRef(view.state.boosts ?? 0);
   const prevPos = useRef<number | null>(null);
   const finishing = useRef(false);
   const lastIdx = useRef<number | null>(null);
@@ -106,6 +118,19 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
     if (state.status === "live" && pos >= state.totalMs && state.totalMs > 0) void finish();
   }, [state.status, pos, state.totalMs, role, finish, view.finished]);
 
+  // Team boost: someone in the class used it → a short banner on every screen.
+  useEffect(() => {
+    const n = state.boosts ?? 0;
+    if (n > seenBoosts.current) {
+      setBoostBanner(true);
+      const id = setTimeout(() => setBoostBanner(false), 4000);
+      seenBoosts.current = n;
+      return () => clearTimeout(id);
+    }
+    seenBoosts.current = n;
+  }, [state.boosts]);
+  useEffect(() => { if (puMissed) { const id = setTimeout(() => setPuMissed(false), 5000); return () => clearTimeout(id); } }, [puMissed]);
+
   useEffect(() => { if (lateNote) { const id = setTimeout(() => setLateNote(false), 6000); return () => clearTimeout(id); } }, [lateNote]);
 
   const ended = state.status === "ended" || pos >= state.totalMs;
@@ -116,6 +141,23 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
   const signal = state.status === "paused" ? "rest" : signalFor(item, remaining, ended);
   const progress = state.totalMs ? pos / state.totalMs : 0;
   const mineSkipped = skipped.has(idx);
+
+  // Power-ups (§5): offered in the last 30 s of a block, one per session, athletes only.
+  const offerBlock = role === "athlete" && state.status === "live" && !power && !ending && !view.finished ? offerFor(tl, pos) : null;
+  const showOffer = offerBlock !== null && dismissedOffer !== offerBlock;
+  const powerBlockTitle = (b: number) => tl.find((x) => x.blockIndex === b)?.blockTitle ?? "";
+  const bonusStart = power?.power === "extra_rest" ? blockStartMs(tl, power.block) : null;
+  const bonusLeftMs = bonusStart !== null && pos >= bonusStart && pos < bonusStart + EXTRA_REST_MS ? bonusStart + EXTRA_REST_MS - pos : 0;
+  const pickPower = async (p: PowerUp) => {
+    if (offerBlock === null) return;
+    setPuBusy(true);
+    const r = await choosePowerUpAction(state.id, p, offerBlock);
+    setPuBusy(false);
+    if (!r) { setDismissedOffer(offerBlock); setPuMissed(true); return; }
+    setPower({ power: r.power, block: r.block });
+    if (r.skipped.length) setSkipped((s) => { const n = new Set(s); r.skipped.forEach((i) => n.add(i)); return n; });
+    apply(null); // tell the other screens (team boost banner)
+  };
 
   useEffect(() => {
     if (lastIdx.current !== null && lastIdx.current !== idx) flushReps(lastIdx.current);
@@ -144,7 +186,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
 
   // Swipe sideways on the main area → show the low-impact alternative (§9).
   const swipe = useRef<{ x: number; y: number } | null>(null);
-  const onPointerDown = (e: React.PointerEvent) => { unlockAudio(); swipe.current = { x: e.clientX, y: e.clientY }; };
+  const onPointerDown = (e: React.PointerEvent) => { unlockAudio(); setSoundReady(true); swipe.current = { x: e.clientX, y: e.clientY }; };
   const onPointerUp = (e: React.PointerEvent) => {
     const s = swipe.current; swipe.current = null;
     if (!s || !item?.alt) return;
@@ -171,6 +213,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
           <button type="button" onClick={toggleTv} className="btn !min-h-12 bg-white/10 !px-4 text-[2vmin]">{t.player.exitTv}</button>
         </div>
         <div className="flex grow flex-col items-center justify-center text-center">
+          {boostBanner && <p role="status" className="mb-[2vmin] rounded-full bg-accent/20 px-[3vmin] py-[1vmin] text-[3.5vmin] font-bold text-accent">{t.player.boostBanner}</p>}
           {state.status === "lobby" ? (
             <p className="text-[6vmin] font-extrabold">{t.player.waiting}</p>
           ) : (
@@ -237,20 +280,37 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
         ) : state.status === "ended" && role === "host" ? (
           <div className="flex flex-col items-center gap-4 text-center">
             <h1 className="text-4xl font-extrabold">{t.player.hostEnded}</h1>
-            <Link href="/coach" className="btn btn-primary">{t.player.backToClasses}</Link>
+            <Link href={`/coach/class/${state.id}/report`} className="btn btn-primary">{t.player.viewReport}</Link>
+            <Link href="/coach" className="btn btn-secondary">{t.player.backToClasses}</Link>
           </div>
         ) : (
           <>
+            {!soundReady && live && (
+              <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); setSoundReady(true); cues.chime(); }}>{t.player.tapForSound}</button>
+            )}
             {lateNote && <p role="status" className="rounded-2xl bg-cool/15 px-4 py-2 text-cool">{t.player.lateJoin}</p>}
+            {boostBanner && <p role="status" className="rounded-2xl bg-accent/15 px-4 py-2 font-bold text-accent [animation:fq-rise_240ms_ease-out]">{t.player.boostBanner}</p>}
+            {puMissed && <p role="status" className="rounded-2xl bg-surface-2 px-4 py-2 text-sm text-muted">{t.power.failed}</p>}
+            {power && role === "athlete" && (
+              <p className="rounded-full bg-surface-2 px-4 py-1.5 text-sm font-bold">
+                <span aria-hidden>{POWER_ICON[power.power]} </span>{t.power.active(t.power[power.power], powerBlockTitle(power.block))}
+              </p>
+            )}
             <PlayerFrame
-              item={item} next={next} remainingMs={remaining} signal={signal}
+              item={item} next={next} remainingMs={remaining} signal={signal} compact={showOffer}
               altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
               dimmed={mineSkipped}
-              note={state.status === "paused" ? (role === "host" ? t.player.paused : t.player.pausedByCoach) : mineSkipped ? t.player.skippedMine : undefined}
+              note={state.status === "paused" ? (role === "host" ? t.player.paused : t.player.pausedByCoach)
+                : bonusLeftMs > 0 ? t.player.bonusRest(d(String(Math.ceil(bonusLeftMs / 1000))))
+                : mineSkipped ? t.player.skippedMine : undefined}
             />
             {role === "athlete" && item?.type === "reps" && item.targetReps && !mineSkipped && (
               <RepButton count={reps[idx] ?? 0} target={item.targetReps} disabled={state.status !== "live"}
                 onRep={() => setReps((r) => ({ ...r, [idx]: (r[idx] ?? 0) + 1 }))} />
+            )}
+            {showOffer && (
+              <PowerUpOffer blockTitle={powerBlockTitle(offerBlock)} busy={puBusy}
+                onPick={(p) => void pickPower(p)} onDismiss={() => setDismissedOffer(offerBlock)} />
             )}
           </>
         )}

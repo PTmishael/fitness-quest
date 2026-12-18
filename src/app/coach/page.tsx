@@ -25,7 +25,9 @@ export default async function CoachPage() {
       </div>
     );
   }
-  const workouts = (await b.listMyWorkouts()).sort((x, y) => ORDER[x.status] - ORDER[y.status]);
+  const [all, classes] = await Promise.all([b.listMyWorkouts(), b.listMyClasses()]);
+  const workouts = all.sort((x, y) => ORDER[x.status] - ORDER[y.status]);
+  const dateFmt = new Intl.DateTimeFormat(locale === "ar" ? "ar" : "en", { dateStyle: "medium", timeStyle: "short", numberingSystem: arabicIndic && locale === "ar" ? "arab" : "latn" });
   return (
     <div className="flex flex-col gap-5 pt-4">
       <h1 className="text-3xl font-extrabold">{t.coach.title}</h1>
@@ -51,6 +53,26 @@ export default async function CoachPage() {
           </li>
         ))}
       </ul>
+
+      <section aria-labelledby="recent" className="flex flex-col gap-3">
+        <h2 id="recent" className="text-2xl font-extrabold">{t.coach.recentClasses}</h2>
+        {classes.length === 0 ? <p className="card text-muted">{t.coach.noClasses}</p> : (
+          <ul className="card flex flex-col !p-2">
+            {classes.map((c) => (
+              <li key={c.id} className="flex items-center gap-3 rounded-2xl px-4 py-2">
+                <div className="min-w-0 grow">
+                  <p className="truncate font-bold"><bdi>{c.workoutTitle || t.builder.untitled}</bdi></p>
+                  <p className="text-sm text-muted">
+                    {dateFmt.format(c.createdAt)} · {t.host.status[c.status]} · {t.player.athletes(c.participants)}
+                  </p>
+                </div>
+                {c.status !== "ended" && <Link href={`/coach/class/${c.id}`} className="btn btn-secondary shrink-0">{t.coach.resume}</Link>}
+                {c.status !== "lobby" && <Link href={`/coach/class/${c.id}/report`} className="btn btn-secondary shrink-0">{t.coach.report}</Link>}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

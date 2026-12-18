@@ -71,6 +71,7 @@ export function finalize(sessionId: string, userId: string): RunResult & { alrea
     xp, stepXp: sc.stepXp, blockBonus: sc.blockBonus, streakBonus: sb, powerUpXp: sc.powerUpXp,
     blocksCompleted: sc.blocksCompleted, completedSeconds: sc.completedSeconds, completedPct: sc.completedPct,
     streak, verified, flags, newBadges,
+    totalXp: totalXpOf(userId), effort: p.effortRating, powerUp: p.powerUp,
   };
 }
 
@@ -90,5 +91,11 @@ export function runResult(sessionId: string, userId: string): RunResult | null {
     blocksCompleted: sc.blocksCompleted, completedSeconds: sc.completedSeconds, completedPct: p.completedPct ?? 0,
     streak: d.streaks.get(userId)?.currentDays ?? 0, verified: p.verified ?? true, flags: p.flags,
     newBadges: d.userBadges.filter((b) => b.userId === userId && b.sessionId === sessionId).map((b) => b.code),
+    totalXp: totalXpOf(userId), effort: p.effortRating, powerUp: p.powerUp,
   };
+}
+
+/** Lifetime XP (all of your own ledger rows; levels are personal, so unverified XP counts here). */
+export function totalXpOf(userId: string) {
+  return db().ledger.filter((l) => l.userId === userId).reduce((a, l) => a + l.amount, 0);
 }

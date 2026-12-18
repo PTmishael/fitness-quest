@@ -156,6 +156,10 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
   await m.reload();
   await m.getByRole('button', { name: /Beeps: off/ }).waitFor();
   log('beep mute persisted across reload');
+  // A reload forgets the earlier tap: voice waits for one, and the player says so.
+  await m.getByRole('button', { name: /Tap to turn on sound/ }).click();
+  assert(await m.getByRole('button', { name: /Tap to turn on sound/ }).count() === 0, 'sound prompt gone after a tap');
+  log('after reload the player asks for a tap before speaking; one tap turns sound on');
   await m.evaluate(() => { window.__cues = []; });
   await m.waitForTimeout(17000);
   const mc = await m.evaluate(() => window.__cues);

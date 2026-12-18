@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
 import type { Backend, HostView, ProfilePatch } from "../backend";
-import type { PlayerView, Profile, RunResult, SessionState, TimelineItem, Workout, WorkoutBlock } from "@/lib/types";
+import type { PlayerView, PowerUp, PowerUpResult, Profile, RunResult, SessionState, SessionStatus, TimelineItem, Workout, WorkoutBlock } from "@/lib/types";
+import type { ClassReportData } from "@/lib/report";
 
 async function client() {
   const store = await cookies();
@@ -219,13 +220,14 @@ export function supabaseBackend(): Backend {
       if (error || !state || !user) return null;
       const [{ data: sess }, { data: me }] = await Promise.all([
         sb.from("sessions").select("host_id, timeline, workouts(title)").eq("id", sessionId).single(),
-        sb.from("session_participants").select("joined_offset_ms, finished_at").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle(),
+        sb.from("session_participants").select("joined_offset_ms, finished_at, power_up, power_up_block").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle(),
       ]);
       if (!sess) return null;
       return {
         state: state as SessionState, timeline: sess.timeline as TimelineItem[],
         workoutTitle: ((sess as Row).workouts as Row | null)?.title as string ?? "",
         isHost: sess.host_id === user.id && !me, joinedOffsetMs: me?.joined_offset_ms ?? 0, finished: !!me?.finished_at,
+        powerUp: (me?.power_up as PowerUp | null) ?? null, powerUpBlock: me?.power_up_block ?? null,
       };
     },
 
@@ -243,19 +245,21 @@ export function supabaseBackend(): Backend {
     async completeSession(sessionId) {
       const { data, error } = await (await client()).rpc("complete_session", { p_session: sessionId });
       if (error) throw error;
-      const r = data as Partial<RunResult> & { alreadyFinished?: boolean };
-      return r.alreadyFinished ? (await this.getRunResult(sessionId))! : (r as RunResult);
+      // The RPC scored the run; re-read the persisted rows so totals/effort/power-up are included.
+      void data;
+      return (await this.getRunResult(sessionId))!;
     },
 
     async getRunResult(sessionId) {
       const sb = await client();
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return null;
-      const [{ data: p }, { data: rows }, { data: badges }, { data: st }] = await Promise.all([
+      const [{ data: p }, { data: rows }, { data: badges }, { data: st }, { data: all }] = await Promise.all([
         sb.from("session_participants").select("*").eq("session_id", sessionId).eq("user_id", user.id).maybeSingle(),
         sb.from("xp_ledger").select("amount, reason, detail").eq("session_id", sessionId),
         sb.from("user_badges").select("badge_code").eq("session_id", sessionId),
         sb.from("streaks").select("current_days").maybeSingle(),
+        sb.from("xp_ledger").select("amount"), // RLS: own rows only
       ]);
       if (!p?.finished_at) return null;
       const L = (rows ?? []) as { amount: number; reason: string; detail: Record<string, number> }[];
@@ -266,6 +270,66 @@ export function supabaseBackend(): Backend {
         completedSeconds: L.find((l) => l.reason === "step")?.detail.seconds ?? 0, completedPct: Number(p.completed_pct ?? 0),
         streak: st?.current_days ?? 0, verified: p.verified ?? true, flags: p.flags ?? [],
         newBadges: (badges ?? []).map((b) => b.badge_code as string),
+        totalXp: (all ?? []).reduce((a, r) => a + (r.amount as number), 0),
+        effort: p.effort_rating ?? null, powerUp: (p.power_up as PowerUp | null) ?? null,
+      };
+    },
+
+    async choosePowerUp(sessionId, power, block) {
+      const { data, error } = await (await client()).rpc("choose_power_up", { p_session: sessionId, p_power: power, p_block: block });
+      if (error) throw error;
+      return data as PowerUpResult;
+    },
+
+    async rateEffort(sessionId, rating) {
+      const sb = await client();
+      const { data: { user } } = await sb.auth.getUser();
+      // RLS: own row, finished runs only (0006); column grant: effort_rating only (0002).
+      const { data, error } = await sb.from("session_participants")
+        .update({ effort_rating: Math.min(5, Math.max(1, Math.round(rating))) })
+        .eq("session_id", sessionId).eq("user_id", user!.id).select("session_id");
+      if (error) throw error;
+      if (!data?.length) throw new Error("finish the session first");
+    },
+
+    async listMyClasses() {
+      const sb = await client();
+      const { data: { user } } = await sb.auth.getUser();
+      const { data } = await sb.from("sessions")
+        .select("id, status, created_at, workouts(title), session_participants(count)")
+        .eq("host_id", user!.id).order("created_at", { ascending: false }).limit(10);
+      return (data ?? []).map((r: Row) => ({
+        id: r.id as string, status: r.status as SessionStatus, createdAt: Date.parse(r.created_at as string),
+        workoutTitle: ((r.workouts as Row | null)?.title as string) ?? "",
+        participants: ((r.session_participants as { count: number }[] | null)?.[0]?.count) ?? 0,
+      }));
+    },
+
+    async getClassReport(sessionId): Promise<ClassReportData | null> {
+      const sb = await client();
+      const { data: { user } } = await sb.auth.getUser();
+      const { data: s } = await sb.from("sessions")
+        .select("id, host_id, status, started_at, ended_at, total_ms, timeline, workouts(title)").eq("id", sessionId).maybeSingle();
+      if (!s || s.host_id !== user?.id) return null;
+      const [{ data: state }, { data: parts }, { data: roster }, { data: ends }] = await Promise.all([
+        sb.rpc("session_state", { p_session: sessionId }),
+        sb.from("session_participants").select("user_id, joined_offset_ms, completed_pct, xp_awarded, verified, flags, power_up, effort_rating").eq("session_id", sessionId),
+        sb.rpc("session_roster", { p_session: sessionId }),
+        sb.from("session_events").select("user_id, payload").eq("session_id", sessionId).eq("type", "end"),
+      ]);
+      const names = new Map(((roster ?? []) as Row[]).map((r) => [r.user_id as string, r]));
+      const endAt = new Map(((ends ?? []) as Row[]).map((e) => [e.user_id as string, Number((e.payload as Row).positionMs)]));
+      return {
+        sessionId, workoutTitle: ((s as Row).workouts as Row | null)?.title as string ?? "", status: s.status as SessionStatus,
+        startedAt: s.started_at ? Date.parse(s.started_at) : null, endedAt: s.ended_at ? Date.parse(s.ended_at) : null,
+        classEndMs: (state as SessionState | null)?.positionMs ?? s.total_ms, totalMs: s.total_ms, timeline: s.timeline as TimelineItem[],
+        people: ((parts ?? []) as Row[]).map((p) => ({
+          userId: p.user_id as string, name: (names.get(p.user_id as string)?.display_name as string) ?? "—",
+          hue: (names.get(p.user_id as string)?.avatar_hue as number) ?? 0, joinedOffsetMs: p.joined_offset_ms as number,
+          leftAtMs: endAt.get(p.user_id as string) ?? null, completedPct: p.completed_pct === null ? null : Number(p.completed_pct),
+          xp: p.xp_awarded as number | null, verified: p.verified as boolean | null, flags: (p.flags as string[]) ?? [],
+          powerUp: p.power_up as PowerUp | null, effort: p.effort_rating as number | null,
+        })),
       };
     },
   };

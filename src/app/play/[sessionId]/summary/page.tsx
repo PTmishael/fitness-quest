@@ -6,6 +6,9 @@ import { getArabicIndic, getLocale, getT } from "@/lib/server/i18n";
 import { localizeDigits } from "@/i18n";
 import { formatClock } from "@/lib/timeline";
 import { BADGES } from "@/lib/seed";
+import { LevelRing } from "@/components/summary/LevelRing";
+import { EffortRating } from "@/components/summary/EffortRating";
+import { POWER_ICON } from "@/components/player/PowerUpOffer";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).summary.title };
@@ -29,7 +32,7 @@ export default async function SummaryPage({ params }: { params: Promise<{ sessio
   }
   const full = r.completedPct >= 100;
   const rows: [string, number][] = [
-    [t.summary.steps, r.stepXp], [t.summary.blockBonus, r.blockBonus], [t.summary.streakBonus, r.streakBonus], [t.summary.powerUp, r.powerUpXp],
+    [t.summary.steps, r.stepXp], [t.summary.blockBonus, r.blockBonus], [t.summary.streakBonus, r.streakBonus], [r.powerUp ? t.summary.powerUpUsed(t.power[r.powerUp]) : t.summary.powerUp, r.powerUpXp],
   ];
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-5 pt-4">
@@ -46,6 +49,8 @@ export default async function SummaryPage({ params }: { params: Promise<{ sessio
           ))}
         </dl>
       </section>
+      <LevelRing totalXp={r.totalXp} gained={r.xp} />
+      <EffortRating sessionId={sessionId} initial={r.effort} />
       <section className="grid grid-cols-2 gap-3">
         <div className="card !p-4"><p className="text-sm text-muted">{t.summary.activeTime}</p><p className="text-2xl font-extrabold tabular-nums"><bdi>{D(formatClock(r.completedSeconds))}</bdi></p></div>
         <div className="card !p-4"><p className="text-2xl font-extrabold">{t.summary.completed(D(Math.round(r.completedPct)))}</p></div>
@@ -64,6 +69,9 @@ export default async function SummaryPage({ params }: { params: Promise<{ sessio
             ))}
           </ul>
         </section>
+      )}
+      {r.powerUp && r.powerUpXp === 0 && (
+        <p className="card !py-4 font-bold"><span aria-hidden>{POWER_ICON[r.powerUp]} </span>{t.summary.powerUpUsed(t.power[r.powerUp])}</p>
       )}
       {!r.verified && <p className="card text-prepare">{t.summary.unverified}</p>}
       <Link href="/" className="btn btn-primary">{t.summary.home}</Link>

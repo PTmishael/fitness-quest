@@ -137,3 +137,52 @@ do $$ declare wid uuid; sid uuid; begin
   exception when insufficient_privilege then null; end;
 end $$;
 reset role;
+
+-- ── Slice 4: power-ups (server-validated window, one per run), boosts, effort ──
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);
+set role authenticated;
+do $$ declare sid uuid; sid2 uuid; r jsonb; n int; begin
+  sid := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  perform control_session(sid, 'start');
+  -- too early: 0:00 is not in the last 30 s of the warm-up
+  begin
+    perform choose_power_up(sid, 'double_xp', 1);
+    raise exception 'pick outside the window should fail';
+  exception when invalid_parameter_value then null; end;
+  reset role;
+  update sessions set clock_anchor_at = now() - interval '460 seconds' where id = sid;  -- 7:40, 20 s before the skill block
+  set role authenticated;
+  begin
+    perform choose_power_up(sid, 'double_xp', 3);
+    raise exception 'pick for a far block should fail';
+  exception when invalid_parameter_value then null; end;
+  r := choose_power_up(sid, 'extra_rest', 1);
+  assert jsonb_array_length(r -> 'skipped') >= 1, 'extra rest skips the first steps of the next block';
+  select count(*) into n from session_events where session_id = sid and type = 'skip_step'
+     and payload ->> 'reason' = 'extra_rest';
+  assert n = jsonb_array_length(r -> 'skipped'), 'skips recorded as events';
+  begin
+    perform choose_power_up(sid, 'double_xp', 1);
+    raise exception 'second power-up should fail';
+  exception when unique_violation then null; end;
+  assert (session_state(sid) ->> 'boosts')::int = 0, 'no boosts yet';
+  -- effort before finishing: no row may be updated
+  update session_participants set effort_rating = 4 where session_id = sid;
+  get diagnostics n = row_count;
+  assert n = 0, 'cannot rate an unfinished run';
+  perform complete_session(sid);
+  update session_participants set effort_rating = 4 where session_id = sid;
+  get diagnostics n = row_count;
+  assert n = 1, 'can rate own finished run';
+
+  -- team boost shows in session_state
+  sid2 := open_session('00000000-0000-4000-8000-0000000000a1', 'solo');
+  perform control_session(sid2, 'start');
+  reset role;
+  update sessions set clock_anchor_at = now() - interval '470 seconds' where id = sid2;
+  set role authenticated;
+  perform choose_power_up(sid2, 'team_boost', 1);
+  assert (session_state(sid2) ->> 'boosts')::int = 1, 'boost counted';
+  assert (complete_session(sid2) ->> 'powerUpXp')::int = 25, 'team boost +25 xp';
+end $$;
+reset role;

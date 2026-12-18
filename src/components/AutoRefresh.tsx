@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-/** Re-renders the server component on an interval (lobby polling until the live player lands). */
+/** Re-renders the server component on an interval (used by a report while its class is still running). */
 export function AutoRefresh({ everyMs = 3000 }: { everyMs?: number }) {
   const router = useRouter();
   useEffect(() => {
