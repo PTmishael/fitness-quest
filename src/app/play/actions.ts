@@ -2,6 +2,7 @@
 
 import { backend } from "@/lib/server/backend";
 import type { PowerUp, PowerUpResult, RunResult } from "@/lib/types";
+import type { ChatKind, ChatView, SendChatResult } from "@/lib/chat";
 
 /** Personal "skip this one": removes credit for that step only. Never moves the shared clock. */
 export async function skipStepAction(sessionId: string, stepIndex: number) {
@@ -44,4 +45,32 @@ export async function rateEffortAction(sessionId: string, rating: number): Promi
   } catch {
     return false;
   }
+}
+
+// ── Class chat (D-77) ──
+
+/** Recent messages (after = 0) or those newer than `after`. Members only. */
+export async function listChatAction(sessionId: string, after: number): Promise<ChatView | null> {
+  try {
+    return await (await backend()).listChat(sessionId, Number.isFinite(after) ? after : 0);
+  } catch {
+    return null;
+  }
+}
+
+export async function sendChatAction(sessionId: string, kind: ChatKind, body: string): Promise<SendChatResult> {
+  if (kind !== "text" && kind !== "reaction") return { ok: false, error: "invalid" };
+  try {
+    return await (await backend()).sendChat(sessionId, kind, body);
+  } catch {
+    return { ok: false, error: "closed" };
+  }
+}
+
+/** Host only (checked by the backend). */
+export async function setChatEnabledAction(sessionId: string, enabled: boolean): Promise<boolean> {
+  try { await (await backend()).setChatEnabled(sessionId, !!enabled); return true; } catch { return false; }
+}
+export async function setChatMutedAction(sessionId: string, userId: string, muted: boolean): Promise<boolean> {
+  try { await (await backend()).setChatMuted(sessionId, userId, !!muted); return true; } catch { return false; }
 }

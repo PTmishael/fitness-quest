@@ -10,10 +10,12 @@ import { StepEditor } from "./StepEditor";
 
 const KINDS: BlockKind[] = ["warmup", "skill", "main", "finisher", "cooldown"];
 
-export function BlockCard({ block, index, count, issues, disabled, onChange, onMove, onDuplicate, onRemove, onAddStep, onStep }: {
+export function BlockCard({ block, index, count, issues, disabled, onChange, onMove, onDuplicate, onRemove, onAddStep, onOpenLibrary, onStep }: {
   block: WorkoutBlock; index: number; count: number; issues: Issue[]; disabled?: boolean;
   onChange: (patch: Partial<WorkoutBlock>) => void;
   onMove: (delta: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void; onAddStep: () => void;
+  /** step undefined = add a new exercise from the library */
+  onOpenLibrary: (step?: number) => void;
   onStep: (stepIndex: number, op: { patch?: Partial<WorkoutStep>; move?: -1 | 1; duplicate?: true; remove?: true }) => void;
 }) {
   const { t, d } = useI18n();
@@ -62,11 +64,15 @@ export function BlockCard({ block, index, count, issues, disabled, onChange, onM
           <StepEditor key={s.id} step={s} index={i} count={block.steps.length} disabled={disabled}
             issues={issues.filter((x) => x.stepId === s.id).map((x) => x.code)}
             onChange={(patch) => onStep(i, { patch })} onMove={(m) => onStep(i, { move: m })}
-            onDuplicate={() => onStep(i, { duplicate: true })} onRemove={() => onStep(i, { remove: true })} />
+            onDuplicate={() => onStep(i, { duplicate: true })} onRemove={() => onStep(i, { remove: true })}
+            onOpenLibrary={() => onOpenLibrary(i)} />
         ))}
       </ol>
       {!disabled && (
-        <button type="button" onClick={onAddStep} className="btn btn-secondary self-start">+ {b.addStep}</button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => onOpenLibrary()} className="btn btn-primary">+ {t.library.open}</button>
+          <button type="button" onClick={onAddStep} className="btn btn-secondary">+ {t.library.custom}</button>
+        </div>
       )}
     </section>
   );

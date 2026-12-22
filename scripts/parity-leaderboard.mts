@@ -9,8 +9,12 @@ import { leaderboard, weeklyChallenge, friendCode } from "../src/lib/server/mock
 const DB = "fq_parity";
 const sh = (cmd: string) => execSync(process.getuid?.() === 0 ? `su postgres -c ${JSON.stringify(cmd)}` : cmd, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 sh(`dropdb --if-exists ${DB} && createdb ${DB}`);
-for (const f of ["supabase/test/00_supabase_stub.sql", ...execSync("ls supabase/migrations/*.sql", { encoding: "utf8" }).trim().split("\n"), "supabase/seed.sql"]) {
-  sh(`psql -q -X -v ON_ERROR_STOP=1 -d ${DB} -f ${process.cwd()}/${f}`);
+// Seed timestamps are relative to when the seed was generated, and streaks depend
+// on the weekday: regenerate now so both sides see the same "today".
+const seed = "/tmp/fq-parity-seed.sql";
+execSync(`npx tsx scripts/gen-seed.mts ${seed} && chmod 644 ${seed}`, { stdio: "ignore" });
+for (const f of ["supabase/test/00_supabase_stub.sql", ...execSync("ls supabase/migrations/*.sql", { encoding: "utf8" }).trim().split("\n"), seed]) {
+  sh(`psql -q -X -v ON_ERROR_STOP=1 -d ${DB} -f ${f.startsWith("/") ? f : `${process.cwd()}/${f}`}`);
 }
 const q = (sql: string) => JSON.parse(sh(`psql -tA -X -d ${DB} -c ${JSON.stringify(sql)}`).trim() || "null");
 const pick = (r: Record<string, unknown>) => ({ rank: Number(r.rank), userId: r.user_id ?? r.userId, xp: Number(r.xp), sessions: Number(r.sessions), streak: Number(r.streak), badges: Number(r.badges), verified: Boolean(r.verified) });

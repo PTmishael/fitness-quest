@@ -58,6 +58,7 @@ position_ms = clock_offset_ms + (clock_running ? now() - clock_anchor_at : 0)
 | `0009_hardening.sql` | bonus caps and the cross-run overlap check in `finalize_participant`; trainer-only workout inserts; participant rows and events readable only by their owner and the host; `my_effort()` / `class_effort()`; least-privilege grants |
 | `0010_roster_names_only.sql` | `session_roster()` returns names and avatar colours only, not classmates' effort, XP or power-ups |
 | `0011_supabase_advisors.sql` | fixes from Supabase's advisors: signed-out callers can run only `peek_session()`, trigger functions aren't callable, fixed `search_path` everywhere, RLS policies evaluate `auth.uid()` once per query, indexes on foreign keys |
+| `0012_class_chat.sql` | class chat and quick reactions: `session_messages` (no direct client access), `send_chat()` checks membership, chat on/muted, 140 characters and a per-person rate limit; `list_chat()`; coach-only `set_chat_enabled()` / `set_chat_muted()`; messages are deleted when the class ends |
 | `../seed.sql` | **generated** from `src/lib/seed.ts` (`npm run seed:gen`) |
 
 `supabase/test/run.sh` (`npm run db:test`) applies a small Supabase stub, all migrations, the seed, and `10_scenarios.sql` to a throwaway local Postgres. It asserts partial XP, idempotent completion, RLS denials, rep-sanity flagging, host skip and pause, and that account deletion removes leaderboard rows.
@@ -107,3 +108,9 @@ All copy lives in `src/i18n/en.ts`. `ar.ts` is type-checked against it, so a mis
 3. **Session player** ✅: countdown ring, signals, Web Audio, SpeechSynthesis, haptics, wake lock, reps mode, TV mode, live sync
 4. **Scoring UI** ✅: power-ups between blocks, team-boost banner, level ring, one-tap effort rating, coach report (`/coach/class/[id]/report`) and recent classes
 5. **Community** ✅: leaderboards (week / all-time / friends) with live updates and your pinned row, weekly challenge, friend requests, history
+
+
+## Exercise library and chat (added after slice 5)
+
+- **Exercise library:** `public/exercises.json` (873 exercises, made by `npm run library:gen` from the public-domain Free Exercise DB, pinned to one commit). The builder's picker (`ExercisePicker`) searches it by name, muscle, equipment and type; a picked step stores the photo link in `media_url`. Photos load from raw.githubusercontent.com at that pinned commit. YouTube links and direct image/video links still work for custom exercises (`ExerciseMedia` decides how to show each).
+- **Class chat:** `ClassChat` (four reactions that float up on every screen, plus a small chat sheet). Same "hint, then re-read" contract as the clock: Supabase broadcast on `chat:<session id>`, or SSE at `/api/sessions/[id]/chat` in Demo mode, plus a 15 s poll. TV mode shows only the floating reactions.

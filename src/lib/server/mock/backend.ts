@@ -10,6 +10,7 @@ import { checkPassword, db, hashPassword, newId, positionMs } from "./store";
 import { allocateJoinCode, control, stateOf } from "./sessions";
 import { LEADERBOARD_TOPIC, publish, sessionTopic } from "./bus";
 import { finalize, runResult } from "./finalize";
+import * as chat from "./chat";
 
 const UID_COOKIE = "fq_demo_uid";
 const cookieOpts = { httpOnly: true, sameSite: "lax" as const, path: "/", maxAge: 60 * 60 * 24 * 30 };
@@ -102,6 +103,7 @@ export function mockBackend(): Backend {
       d.userBadges = d.userBadges.filter((b) => b.userId !== id);
       d.friendships = d.friendships.filter((f) => f.userId !== id && f.friendId !== id);
       d.streaks.delete(id);
+      chat.forgetUserChat(id);
       for (const [wid, w] of d.workouts) if (w.ownerId === id) d.workouts.delete(wid);
       publish(LEADERBOARD_TOPIC);
       (await cookies()).delete(UID_COOKIE);
@@ -277,6 +279,20 @@ export function mockBackend(): Backend {
       const p = db().participants.find((x) => x.sessionId === sessionId && x.userId === me && x.finishedAt);
       if (!p) throw new Error("finish the session first");
       p.effortRating = Math.min(5, Math.max(1, Math.round(rating)));
+    },
+
+    async listChat(sessionId, after) {
+      const me = await uid();
+      return me ? chat.listChat(sessionId, me, after) : null;
+    },
+    async sendChat(sessionId, kind, body) {
+      return chat.sendChat(sessionId, await requireUid(), kind, body);
+    },
+    async setChatEnabled(sessionId, enabled) {
+      chat.setChatEnabled(sessionId, await requireUid(), enabled);
+    },
+    async setChatMuted(sessionId, userId, muted) {
+      chat.setChatMuted(sessionId, await requireUid(), userId, muted);
     },
 
     async listMyClasses() {

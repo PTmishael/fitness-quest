@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { ExercisePicker } from "./ExercisePicker";
+import { stepFromLibrary, applyLibrary } from "@/lib/libraryStep";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { openClassAction, saveWorkoutAction, setStatusAction } from "@/app/coach/actions";
 import { autoBalanceRest } from "@/lib/balance";
@@ -83,6 +85,22 @@ export function Builder({ initial }: { initial: Workout }) {
     id: uuid(), name: b.newStep, mediaUrl: null, emoji: "💪", type: "time", durationSeconds: 40, targetReps: null,
     intensity: "medium", isHighImpact: false, coachingCue: "", safetyNote: "", lowImpactAlternative: null, equipment: [], gameRule: null,
   });
+
+  const isPlaceholder = (s: WorkoutStep) => s.name === b.newStep && !s.mediaUrl && !s.coachingCue && !s.safetyNote;
+
+  // Exercise library: add a new step to a block, or swap an existing step's exercise.
+  const [picker, setPicker] = useState<{ block: number; step?: number } | null>(null);
+  const pick = (x: Parameters<typeof stepFromLibrary>[0]) => {
+    if (!picker) return;
+    const { block: bi, step: si } = picker;
+    setBlock(bi, (bl) => ({
+      ...bl,
+      steps: si !== undefined ? bl.steps.map((s, i) => (i === si ? applyLibrary(s, x) : s))
+        // A block holding only the untouched placeholder: the pick replaces it.
+        : bl.steps.length === 1 && isPlaceholder(bl.steps[0]) ? [stepFromLibrary(x, bl.steps[0].id)]
+        : [...bl.steps, stepFromLibrary(x, uuid())],
+    }));
+  };
 
   const balance = () => {
     const r = autoBalanceRest(w.blocks, w.targetSeconds);
@@ -169,6 +187,7 @@ export function Builder({ initial }: { initial: Workout }) {
           onDuplicate={() => update((x) => ({ ...x, blocks: [...x.blocks.slice(0, bi + 1), cloneBlock(bl), ...x.blocks.slice(bi + 1)] }))}
           onRemove={() => update((x) => ({ ...x, blocks: x.blocks.filter((_, i) => i !== bi) }))}
           onAddStep={() => setBlock(bi, (x) => ({ ...x, steps: [...x.steps, newStep()] }))}
+          onOpenLibrary={(si) => setPicker({ block: bi, step: si })}
           onStep={(si, op) => setBlock(bi, (x) => {
             let steps = x.steps;
             if (op.patch) steps = steps.map((s, i) => (i === si ? { ...s, ...op.patch } : s));
@@ -190,6 +209,7 @@ export function Builder({ initial }: { initial: Workout }) {
         </button>
       )}
 
+      {picker && <ExercisePicker onPick={pick} onClose={() => setPicker(null)} />}
       {preview && <Simulator timeline={timeline} onClose={() => setPreview(false)} />}
     </div>
   );

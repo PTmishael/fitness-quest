@@ -18,14 +18,20 @@ export interface MockSession {
   status: SessionStatus; timeline: TimelineItem[]; totalMs: number;
   clockAnchorAt: number | null; clockOffsetMs: number; clockRunning: boolean;
   startedAt: number | null; endedAt: number | null; createdAt: number;
+  /** Text chat on (D-77). Undefined = on. */
+  chatEnabled?: boolean;
 }
 export interface MockParticipant {
   sessionId: string; userId: string; joinedAt: number; joinedOffsetMs: number; finishedAt: number | null;
   completedPct: number | null; effortRating: number | null; powerUp: PowerUp | null; powerUpBlock: number | null;
   xpAwarded: number | null; verified: boolean | null; flags: string[];
+  /** Muted by the coach in the class chat. */
+  chatMuted?: boolean;
 }
 export interface MockEvent { sessionId: string; userId: string | null; type: string; stepIndex: number | null; payload: Record<string, unknown>; at: number }
 export interface MockLedger { userId: string; sessionId: string | null; amount: number; reason: string; verified: boolean; detail: Record<string, unknown>; at: number }
+
+export interface MockMessage { id: number; sessionId: string; userId: string; kind: "text" | "reaction"; body: string; at: number }
 
 export interface MockDb {
   profiles: Map<string, Profile>;
@@ -38,6 +44,8 @@ export interface MockDb {
   streaks: Map<string, { currentDays: number; longestDays: number; lastActiveDate: string | null; repairUsedWeek: string | null }>;
   userBadges: { userId: string; code: string; at: number; sessionId: string | null }[];
   friendships: { userId: string; friendId: string; accepted: boolean }[];
+  messages: MockMessage[];
+  nextMessageId: number;
 }
 
 export function hashPassword(pw: string) {
@@ -54,7 +62,7 @@ function createDb(): MockDb {
   const now = Date.now();
   const db: MockDb = {
     profiles: new Map(), credentials: new Map(), workouts: new Map(), sessions: new Map(),
-    participants: [], events: [], ledger: [], streaks: new Map(), userBadges: [], friendships: [],
+    participants: [], events: [], ledger: [], streaks: new Map(), userBadges: [], friendships: [], messages: [], nextMessageId: 1,
   };
   db.profiles.set(SEED_COACH.id, { ...SEED_COACH });
   db.credentials.set(SEED_COACH_EMAIL, { userId: SEED_COACH.id, ...hashPassword(SEED_COACH_PASSWORD) });

@@ -4,6 +4,7 @@ import type { SessionState } from "@/lib/types";
 import type { ControlAction } from "../backend";
 import { db, finishPositionMs, positionMs, type MockSession } from "./store";
 import { publish, sessionTopic } from "./bus";
+import { clearChat } from "./chat";
 import { finalize } from "./finalize";
 
 export function stateOf(s: MockSession): SessionState {
@@ -60,6 +61,7 @@ export function control(s: MockSession, action: ControlAction, actorId: string) 
     // An end at the natural finish lands exactly on it (FINISH_GRACE_MS, like 0008 in SQL).
     Object.assign(s, { status: "ended", endedAt: now, clockOffsetMs: finishPositionMs(s, now), clockRunning: false });
     log("end");
+    clearChat(s.id);
     // Finalise everyone still in the class (partial XP), like control_session('end') in SQL.
     for (const p of db().participants.filter((x) => x.sessionId === s.id && !x.finishedAt)) finalize(s.id, p.userId);
   }

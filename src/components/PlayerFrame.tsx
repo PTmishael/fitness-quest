@@ -4,6 +4,7 @@ import { useState } from "react";
 import { SIGNAL_VAR, type Signal } from "@/lib/signals";
 import type { TimelineItem } from "@/lib/types";
 import { useI18n } from "./I18nProvider";
+import { ExerciseMedia } from "./ExerciseMedia";
 
 /**
  * The one dominant element of a session (§4): exercise name, a huge countdown
@@ -31,6 +32,9 @@ export function PlayerFrame({ item, next, remainingMs, signal, compact = false, 
   const secs = Math.ceil(remainingMs / 1000);
   const altOpen = item?.alt ? (altOpenProp ?? showAlt === item.stepId) : false;
   const toggleAlt = () => (onToggleAlt ? onToggleAlt() : setShowAlt(altOpen ? null : item?.stepId ?? null));
+  // During a rest, show what's coming so people can get set up.
+  const mediaItem = item?.type === "rest" ? next : item;
+  const hasMedia = !!mediaItem?.mediaUrl;
 
   if (!item) {
     return (
@@ -50,8 +54,9 @@ export function PlayerFrame({ item, next, remainingMs, signal, compact = false, 
         {item.emoji && <span aria-hidden className="me-2">{item.emoji}</span>}
         {item.type === "rest" ? t.sim.rest : item.name}
       </h2>
+      {hasMedia && mediaItem && <ExerciseMedia url={mediaItem.mediaUrl} name={mediaItem.name} size={compact || item.type === "rest" ? "sm" : "md"} />}
 
-      <div className={`relative ${compact ? "size-56" : "size-64 sm:size-80"}`}>
+      <div className={`relative ${compact ? "size-56" : hasMedia ? "size-56 sm:size-72" : "size-64 sm:size-80"}`}>
         <svg viewBox="0 0 200 200" className="size-full -rotate-90" aria-hidden>
           <circle cx="100" cy="100" r={R} fill="none" stroke="var(--color-surface-2)" strokeWidth="14" />
           <circle

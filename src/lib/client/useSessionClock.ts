@@ -13,7 +13,15 @@ import type { SessionState } from "@/lib/types";
  * A late joiner just reads the current position, so they land mid-step.
  */
 export function useSessionClock(sessionId: string, initial: SessionState) {
-  const [state, setState] = useState(initial);
+  const [state, setRaw] = useState(initial);
+  // Updates arrive by two routes (live hint + polling). A slow poll that read the
+  // state before a change must not overwrite the newer one: keep the latest serverNow.
+  const newest = useRef(initial.serverNow);
+  const setState = useCallback((s: SessionState) => {
+    if (s.serverNow < newest.current) return;
+    newest.current = s.serverNow;
+    setRaw(s);
+  }, []);
   const skew = useRef<{ ms: number; rtt: number }>({ ms: 0, rtt: Infinity });
   const notifyRef = useRef<() => void>(() => {});
 
@@ -29,7 +37,7 @@ export function useSessionClock(sessionId: string, initial: SessionState) {
       if (rtt <= skew.current.rtt * 1.5 || rtt < 200) skew.current = { ms: s.serverNow - (t0 + t1) / 2, rtt };
       setState(s);
     } catch { /* offline: keep ticking locally */ }
-  }, [sessionId]);
+  }, [sessionId, setState]);
 
   useEffect(() => {
     void refresh();
@@ -63,7 +71,7 @@ export function useSessionClock(sessionId: string, initial: SessionState) {
       removeChannel?.();
       notifyRef.current = () => {};
     };
-  }, [sessionId, refresh]);
+  }, [sessionId, refresh, setState]);
 
   /** Server position right now, extrapolated locally between updates. */
   const positionAt = useCallback(
@@ -78,7 +86,7 @@ export function useSessionClock(sessionId: string, initial: SessionState) {
   const apply = useCallback((s: SessionState | null) => {
     if (s) setState(s);
     notifyRef.current();
-  }, []);
+  }, [setState]);
 
   return { state, positionAt, refresh, apply };
 }

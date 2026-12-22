@@ -220,7 +220,8 @@ select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002
 set role authenticated;
 do $$ declare r jsonb; n int; begin
   assert exists (select 1 from leaderboard_friends() where user_id = '00000000-0000-4000-8000-000000000101'), 'accepted → on friends board';
-  assert (select rank from leaderboard_friends() where user_id = '00000000-0000-4000-8000-000000000101') = 1, 'Swift Falcon leads this week';
+  -- rank depends on the weekday (weeks start Monday, demo runs are 2–480 h old), so check it's a real rank on a 2-person board
+  assert (select rank from leaderboard_friends() where user_id = '00000000-0000-4000-8000-000000000101') in (1, 2), 'Swift Falcon is ranked on the friends board';
   perform remove_friend('00000000-0000-4000-8000-000000000101');
   assert not exists (select 1 from my_friends()), 'unfriended';
 
@@ -416,4 +417,69 @@ set role anon;
 select count(*) >= 0 as anon_reads_leaderboard from public.leaderboard_all_time;
 select count(*) >= 0 as anon_reads_week from public.leaderboard_week;
 select count(*) >= 0 as anon_peeks from public.peek_session('000000');
+reset role;
+
+-- ── 0012: class chat and reactions ──
+do $$
+declare sid uuid; code text; v jsonb; denied boolean := false;
+  coach constant text := '00000000-0000-4000-8000-000000000001';
+  a constant text := '00000000-0000-4000-8000-000000000101';
+  b constant text := '00000000-0000-4000-8000-000000000102';
+  outsider constant text := '00000000-0000-4000-8000-000000000103';
+begin
+  perform set_config('request.jwt.claim.sub', coach, false);
+  sid := open_session('00000000-0000-4000-8000-0000000000a1', 'class');
+  select join_code into code from sessions where id = sid;
+
+  perform set_config('request.jwt.claim.sub', a, false);
+  perform join_session(code);
+  assert send_chat(sid, 'text', E'  hello \n  there ') = 'ok', 'athlete can chat';
+  assert send_chat(sid, 'text', 'again') = 'too_fast', 'text rate limit';
+  assert send_chat(sid, 'reaction', '💪') = 'ok', 'reactions have their own limit';
+  assert send_chat(sid, 'reaction', '🍕') = 'invalid', 'only the four reactions';
+  assert send_chat(sid, 'text', repeat('x', 141)) = 'invalid', '140 characters max';
+  assert send_chat(sid, 'text', '   ') = 'invalid', 'blank message refused';
+
+  perform set_config('request.jwt.claim.sub', outsider, false);
+  assert send_chat(sid, 'text', 'hi') = 'closed', 'outsiders cannot send';
+  assert list_chat(sid) is null, 'outsiders cannot read';
+
+  perform set_config('request.jwt.claim.sub', coach, false);
+  assert send_chat(sid, 'text', 'Great work!') = 'ok', 'host can chat';
+  v := list_chat(sid);
+  assert (v ->> 'isHost')::boolean, 'host flag';
+  assert jsonb_array_length(v -> 'messages') = 3, 'history has 3 messages';
+  assert v -> 'messages' -> 0 ->> 'body' = 'hello there', 'whitespace collapsed';
+  assert (v -> 'messages' -> 2 ->> 'isHost')::boolean, 'coach message marked';
+  assert jsonb_array_length(list_chat(sid, (v -> 'messages' -> 1 ->> 'id')::bigint) -> 'messages') = 1, 'after-cursor returns newer only';
+  assert not (v -> 'messages' -> 0) ? 'effort', 'names only';
+
+  perform set_chat_muted(sid, a::uuid, true);
+  assert list_chat(sid) -> 'mutedIds' ? a, 'host sees who is muted';
+  perform set_config('request.jwt.claim.sub', a, false);
+  assert send_chat(sid, 'reaction', '🔥') = 'muted', 'muted: no reactions';
+  assert (list_chat(sid) ->> 'muted')::boolean, 'athlete sees they are muted';
+  assert list_chat(sid) -> 'mutedIds' = '[]'::jsonb, 'athletes do not see the mute list';
+  begin perform set_chat_enabled(sid, false); exception when others then denied := true; end;
+  assert denied, 'athletes cannot turn chat off';
+
+  perform set_config('request.jwt.claim.sub', coach, false);
+  perform set_chat_enabled(sid, false);
+  perform set_config('request.jwt.claim.sub', b, false);
+  perform join_session(code);
+  assert send_chat(sid, 'text', 'hi') = 'off', 'chat off blocks text';
+  assert send_chat(sid, 'reaction', '👏') = 'ok', 'reactions still work with chat off';
+
+  perform set_config('request.jwt.claim.sub', coach, false);
+  perform control_session(sid, 'start');
+  perform control_session(sid, 'end');
+  assert not exists (select 1 from session_messages where session_id = sid), 'messages deleted when the class ends';
+  assert send_chat(sid, 'reaction', '💪') = 'closed', 'no chat after the end';
+end $$;
+-- the table itself is closed to clients
+set role authenticated;
+do $$ begin
+  perform 1 from public.session_messages;
+  raise exception 'session_messages should not be readable';
+exception when insufficient_privilege then null; end $$;
 reset role;

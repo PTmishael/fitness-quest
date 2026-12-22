@@ -5,6 +5,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
 import type { Backend, HostView, ProfilePatch } from "../backend";
 import type { PlayerView, PowerUp, PowerUpResult, Profile, RunResult, SessionMode, SessionState, SessionStatus, TimelineItem, Workout, WorkoutBlock } from "@/lib/types";
 import type { ClassReportData } from "@/lib/report";
+import { normalizeChat, type ChatMessage, type ChatView, type SendChatError } from "@/lib/chat";
 import { topWithPinned, type BoardRow, type BoardView, type FriendsView, type HistoryItem, type WeeklyChallenge, type AddFriendResult } from "@/lib/leaderboard";
 
 const toBoardRow = (r: Row): BoardRow => ({
@@ -299,6 +300,28 @@ export function supabaseBackend(): Backend {
         .eq("session_id", sessionId).eq("user_id", user!.id).select("session_id");
       if (error) throw error;
       if (!data?.length) throw new Error("finish the session first");
+    },
+
+    async listChat(sessionId, after) {
+      const { data, error } = await (await client()).rpc("list_chat", { p_session: sessionId, p_after: Math.max(0, Math.floor(after)) });
+      if (error || !data) return null;
+      const v = data as Omit<ChatView, "messages"> & { messages: ChatMessage[] };
+      return { enabled: !!v.enabled, muted: !!v.muted, isHost: !!v.isHost, mutedIds: v.mutedIds ?? [],
+        messages: (v.messages ?? []).map((m) => ({ ...m, id: Number(m.id), at: Number(m.at) })) };
+    },
+    async sendChat(sessionId, kind, body) {
+      if (!normalizeChat(kind, body)) return { ok: false, error: "invalid" };
+      const { data, error } = await (await client()).rpc("send_chat", { p_session: sessionId, p_kind: kind, p_body: body });
+      if (error) return { ok: false, error: "closed" };
+      return data === "ok" ? { ok: true } : { ok: false, error: data as SendChatError };
+    },
+    async setChatEnabled(sessionId, enabled) {
+      const { error } = await (await client()).rpc("set_chat_enabled", { p_session: sessionId, p_enabled: enabled });
+      if (error) throw error;
+    },
+    async setChatMuted(sessionId, userId, muted) {
+      const { error } = await (await client()).rpc("set_chat_muted", { p_session: sessionId, p_user: userId, p_muted: muted });
+      if (error) throw error;
     },
 
     async listMyClasses() {

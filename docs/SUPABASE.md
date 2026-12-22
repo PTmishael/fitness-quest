@@ -54,6 +54,7 @@ Pick **one** of these.
    9. `supabase/migrations/0009_hardening.sql`
    10. `supabase/migrations/0010_roster_names_only.sql`
    11. `supabase/migrations/0011_supabase_advisors.sql`
+   12. `supabase/migrations/0012_class_chat.sql`
 
    On GitHub, open each file and use the **Copy raw file** button.
 

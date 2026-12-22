@@ -57,8 +57,8 @@ w.blocks.forEach((b, bi) => {
   );
   b.steps.forEach((s, si) => {
     out.push(
-      `insert into public.workout_steps (id, block_id, position, name, emoji, type, duration_seconds, target_reps, intensity, is_high_impact, coaching_cue, safety_note, low_impact_alternative, equipment, game_rule) values (` +
-        [s.id, b.id, si, s.name, s.emoji, s.type, s.durationSeconds, s.targetReps, s.intensity, s.isHighImpact, s.coachingCue, s.safetyNote, s.lowImpactAlternative, s.equipment, s.gameRule].map(q).join(", ") +
+      `insert into public.workout_steps (id, block_id, position, name, media_url, emoji, type, duration_seconds, target_reps, intensity, is_high_impact, coaching_cue, safety_note, low_impact_alternative, equipment, game_rule) values (` +
+        [s.id, b.id, si, s.name, s.mediaUrl, s.emoji, s.type, s.durationSeconds, s.targetReps, s.intensity, s.isHighImpact, s.coachingCue, s.safetyNote, s.lowImpactAlternative, s.equipment, s.gameRule].map(q).join(", ") +
         ");",
     );
   });
@@ -104,5 +104,6 @@ out.push(
   "commit;",
 );
 
-writeFileSync(new URL("../supabase/seed.sql", import.meta.url), out.join("\n") + "\n");
+// Optional output path (the parity check writes a fresh copy, so streaks match today's date).
+writeFileSync(process.argv[2] ?? new URL("../supabase/seed.sql", import.meta.url), out.join("\n") + "\n");
 console.log(`seed.sql: ${out.length} statements, ${h.runs.length} past runs, ${h.ledger.length} ledger rows`);

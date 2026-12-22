@@ -57,7 +57,7 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
   await h.getByRole('button', { name: /New exercise — Edit details/ }).click();
   await h.getByLabel('Exercise name').fill('Squat hold');
   await h.getByRole('spinbutton', { name: 'Duration (s)' }).fill('16');
-  await h.getByRole('button', { name: '+ Add exercise' }).click();
+  await h.getByRole('button', { name: '+ Custom exercise' }).click();
   await h.getByRole('button', { name: /New exercise — Edit details/ }).click();
   await h.getByLabel('Exercise name').nth(1).fill('Plank');
   await h.getByRole('spinbutton', { name: 'Duration (s)' }).nth(1).fill('10');

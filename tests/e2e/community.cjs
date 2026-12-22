@@ -45,9 +45,9 @@ const has = async (p, name) => (await boardNames(p)).some(s => s.includes(name))
   // ── A watcher (logged-out visitor) keeps the public board open the whole time ──
   const wc = await b.newContext(phone);
   const w = await wc.newPage(); watch(w, 'watcher');
-  await w.goto(BASE + '/community');
+  await w.goto(BASE + '/community?tab=all');
   const seeded = await boardNames(w);
-  log('This week board (seeded):', seeded.length, 'rows | #1', seeded[0]);
+  log('All time board (seeded):', seeded.length, 'rows | #1', seeded[0]);
   assert(seeded.length === 6, 'expected the six seeded athletes only: run this suite first, on a fresh Demo-mode server');
   assert(await w.getByText(/Finish 3 sessions this week|Move for 120 minutes this week|Earn 2,500 XP this week/).count() === 1, 'weekly challenge shown');
   assert(await overflow(w) === 0, 'community fits 375 px');
@@ -93,14 +93,18 @@ const has = async (p, name) => (await boardNames(p)).some(s => s.includes(name))
   await h.getByText('1 athlete joined').waitFor({ timeout: 5000 });
   await h.getByRole('button', { name: 'Start class' }).click();
   await F.waitForURL('**/summary', { timeout: 30000 });
-  await F.goto(BASE + '/community');
+  await F.goto(BASE + '/community?tab=all');
   const pinned = F.getByRole('list', { name: 'Your rank' });
   await pinned.waitFor();
   const pinText = (await pinned.textContent()).replace(/\s+/g, ' ');
-  const top = await F.getByRole('list', { name: 'This week' }).locator('li').count();
+  const top = await F.getByRole('list', { name: 'All time' }).locator('li').count();
   log('own row pinned below the top', top, ':', pinText.trim());
   assert(top === 10 && /Farah/.test(pinText) && /You/.test(pinText), 'pinned own row');
-  assert(await F.getByRole('progressbar', { name: 'Your progress' }).getAttribute('aria-valuenow') === '1', 'my challenge progress = 1 session (if this week is the sessions goal)');
+  // The goal rotates weekly (sessions / minutes / XP): Farah's one 16 s run counts as 1 session, 0 minutes or her XP.
+  const goalText = await F.getByText(/Finish 3 sessions this week|Move for 120 minutes this week|Earn 2,500 XP this week/).textContent();
+  const want = /sessions/.test(goalText) ? '1' : /minutes/.test(goalText) ? '0' : (pinText.match(/(\d+) XP/) || [])[1];
+  const got = await F.getByRole('progressbar', { name: 'Your progress' }).getAttribute('aria-valuenow');
+  assert(got === want, `my challenge progress (${goalText.trim()}) = ${want}, got ${got}`);
   await F.screenshot({ path: SHOTS + 'community-pinned.png', fullPage: true });
 
   // ── History ──
@@ -145,13 +149,14 @@ const has = async (p, name) => (await boardNames(p)).some(s => s.includes(name))
   await w.waitForFunction(() => ![...document.querySelectorAll('ol li')].some(li => li.textContent.includes('Dana')), null, { timeout: 8000 });
   log('Dana left the leaderboards → removed live');
 
-  // ── All time tab + no sensitive fields anywhere ──
-  await w.getByRole('link', { name: 'All time' }).click();
-  await w.waitForURL('**tab=all');
+  // ── Tab switch (the watcher started on All time) + no sensitive fields anywhere ──
+  await w.waitForTimeout(2000); // let the live-update highlights finish first
+  await w.getByRole('link', { name: 'This week' }).click();
+  await w.waitForURL('**tab=week');
   await w.waitForTimeout(300);
   assert(await w.locator('.fq-flash').count() === 0, 'tab switch: no highlight on unchanged rows');
-  const allRows = await boardNames(w);
-  log('All time tab:', allRows.length, 'rows | #1', allRows[0]);
+  const weekRows = await boardNames(w);
+  log('This week tab:', weekRows.length, 'rows | #1', weekRows[0]);
   const html = await w.content();
   assert(!/heart|weight|bpm|kg\b|body fat/i.test(html), 'no health/body fields');
 

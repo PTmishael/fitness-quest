@@ -10,8 +10,9 @@
     "seed:gen": "tsx scripts/gen-seed.mts",
     "db:test": "bash supabase/test/run.sh",
     "e2e": "node tests/e2e/community.cjs && node tests/e2e/auth-join.cjs && node tests/e2e/builder.cjs && node tests/e2e/player.cjs && node tests/e2e/scoring.cjs",
-    "test:unit": "tsx scripts/test-cues.mts && tsx scripts/test-scoring-ui.mts && tsx scripts/test-community.mts",
-    "db:parity": "node --conditions=react-server --import tsx scripts/parity-leaderboard.mts"
+    "test:unit": "tsx scripts/test-cues.mts && tsx scripts/test-scoring-ui.mts && tsx scripts/test-community.mts && tsx scripts/test-library.mts",
+    "db:parity": "node --conditions=react-server --import tsx scripts/parity-leaderboard.mts",
+    "library:gen": "tsx scripts/gen-exercise-library.mts"
   },
   "dependencies": {
     "@supabase/ssr": "0.12.7",

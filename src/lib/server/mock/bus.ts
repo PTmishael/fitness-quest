@@ -23,4 +23,5 @@ export function publish(topic: string) {
 }
 
 export const sessionTopic = (id: string) => `session:${id}`;
+export const chatTopic = (id: string) => `chat:${id}`;
 export const LEADERBOARD_TOPIC = "leaderboard";

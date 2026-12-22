@@ -17,6 +17,8 @@ import type { PlayerView, PowerUp } from "@/lib/types";
 import { blockStartMs, EXTRA_REST_MS, offerFor } from "@/lib/powerups";
 import { useI18n } from "../I18nProvider";
 import { PlayerFrame } from "../PlayerFrame";
+import { ExerciseMedia, preloadMedia } from "../ExerciseMedia";
+import { ClassChat } from "./ClassChat";
 import { CueToggles } from "./CueToggles";
 import { RepButton } from "./RepButton";
 import { POWER_ICON, PowerUpOffer } from "./PowerUpOffer";
@@ -165,6 +167,9 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
     apply(null); // tell the other screens (team boost banner)
   };
 
+  // Fetch the next two exercises' pictures ahead of time, so they appear instantly.
+  useEffect(() => { preloadMedia(tl[idx + 1]?.mediaUrl); preloadMedia(tl[idx + 2]?.mediaUrl); }, [idx, tl]);
+
   useEffect(() => {
     if (lastIdx.current !== null && lastIdx.current !== idx) flushReps(lastIdx.current);
     lastIdx.current = idx;
@@ -200,6 +205,9 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
     if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) setAltFor(altFor === idx ? null : idx);
   };
 
+  // Chat + reactions: class mode only, while the class hasn't ended (D-77).
+  const chatOn = !!state.joinCode && state.status !== "ended";
+
   const endLabel = role === "host" ? t.player.endClass : t.player.endSession;
   const endButton = (
     <button type="button" onClick={() => void finish(true)} disabled={ending}
@@ -224,6 +232,9 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
             <p className="text-[6vmin] font-extrabold">{t.player.waiting}</p>
           ) : (
             <>
+              {item && (item.type === "rest" ? next : item)?.mediaUrl && (
+                <div className="mb-[2vmin]"><ExerciseMedia url={(item.type === "rest" ? next : item)!.mediaUrl} name={(item.type === "rest" ? next : item)!.name} size="tv" /></div>
+              )}
               <p className="max-w-full text-[7vmin] font-extrabold leading-tight" style={{ color: SIGNAL_VAR[signal] }}>
                 {item ? (item.type === "rest" ? t.sim.rest : item.name) : t.sim.finished}
               </p>
@@ -245,6 +256,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
           </div>
           {role === "athlete" && <div className="mt-3 flex justify-end">{endButton}</div>}
         </div>
+        {chatOn && <ClassChat sessionId={state.id} variant="tv" />}
       </div>
     );
   }
@@ -325,6 +337,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
       {/* One-tap controls, always reachable. End never asks twice (§9). */}
       {!(state.status === "ended" && role === "host") && (
         <footer className="sticky bottom-0 mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 bg-canvas/95 px-4 py-3 backdrop-blur">
+          {chatOn && <ClassChat sessionId={state.id} variant={showOffer ? "tv" : "bar"} />}
           {role === "host" && live && (
             <>
               {state.status === "live"

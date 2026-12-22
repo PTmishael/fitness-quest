@@ -5,10 +5,12 @@ import type { Intensity, StepType, WorkoutStep } from "@/lib/types";
 import { LIMITS, type IssueCode } from "@/lib/validate";
 import { useI18n } from "../I18nProvider";
 import { IconButton, Segmented, Stepper, TextField } from "./controls";
+import { ExerciseMedia } from "../ExerciseMedia";
 
-export function StepEditor({ step, index, count, issues, disabled, onChange, onMove, onDuplicate, onRemove }: {
+export function StepEditor({ step, index, count, issues, disabled, onChange, onMove, onDuplicate, onRemove, onOpenLibrary }: {
   step: WorkoutStep; index: number; count: number; issues: IssueCode[]; disabled?: boolean;
   onChange: (patch: Partial<WorkoutStep>) => void; onMove: (delta: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void;
+  onOpenLibrary: () => void;
 }) {
   const { t, d } = useI18n();
   const b = t.builder;
@@ -24,7 +26,8 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
           aria-label={`${step.name || b.stepName} — ${open ? b.collapse : b.expand}`}
           className="flex min-h-14 min-w-0 grow items-center gap-3 rounded-xl px-3 text-start hover:bg-surface-2">
-          <span aria-hidden className="text-2xl">{step.emoji || "•"}</span>
+          {step.mediaUrl ? <ExerciseMedia url={step.mediaUrl} name={step.name} size="thumb" />
+            : <span aria-hidden className="text-2xl">{step.emoji || "•"}</span>}
           <span className="min-w-0 grow">
             <span className="block truncate font-bold">{step.name || <span className="text-prepare">{b.stepName}</span>}</span>
             <span className="block text-sm text-muted">
@@ -44,6 +47,10 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
 
       {open && (
         <fieldset disabled={disabled} className="grid gap-4 border-t border-line p-4 sm:grid-cols-2">
+          <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
+            <ExerciseMedia url={step.mediaUrl} name={step.name} size="sm" />
+            <button type="button" className="btn btn-secondary" onClick={onOpenLibrary}>{t.library.change}</button>
+          </div>
           <div className="grid grid-cols-[5rem_1fr] gap-3 sm:col-span-2">
             <TextField label={b.emoji} value={step.emoji ?? ""} max={16} onChange={(v) => onChange({ emoji: v || null })} />
             <TextField label={b.stepName} value={step.name} max={LIMITS.stepName} invalid={issues.includes("step_name")}

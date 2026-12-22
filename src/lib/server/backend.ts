@@ -2,6 +2,7 @@ import "server-only";
 import { IS_DEMO } from "@/lib/env";
 import type { ClassListItem, Locale, PlayerView, PowerUp, PowerUpResult, Profile, Role, RunResult, SessionState, TimelineItem, Visibility, Workout, WorkoutStatus } from "@/lib/types";
 import type { ClassReportData } from "@/lib/report";
+import type { ChatKind, ChatView, SendChatResult } from "@/lib/chat";
 import type { AddFriendResult, BoardTab, BoardView, FriendsView, HistoryItem, WeeklyChallenge } from "@/lib/leaderboard";
 
 export type SignInResult = { ok: true } | { ok: false; error: "invalid" };
@@ -72,6 +73,13 @@ export interface Backend {
   choosePowerUp(sessionId: string, power: PowerUp, block: number): Promise<PowerUpResult>;
   /** One-tap 1–5 effort, own finished run only. */
   rateEffort(sessionId: string, rating: number): Promise<void>;
+
+  /** Class chat (D-77), members only. after = 0 → recent history; otherwise messages newer than that id. */
+  listChat(sessionId: string, after: number): Promise<ChatView | null>;
+  sendChat(sessionId: string, kind: ChatKind, body: string): Promise<SendChatResult>;
+  /** Host only. */
+  setChatEnabled(sessionId: string, enabled: boolean): Promise<void>;
+  setChatMuted(sessionId: string, userId: string, muted: boolean): Promise<void>;
 
   /** Coach: classes you hosted, newest first. */
   listMyClasses(): Promise<ClassListItem[]>;
