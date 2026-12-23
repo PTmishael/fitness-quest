@@ -1,4 +1,5 @@
 import "server-only";
+import { levelStates } from "@/lib/levels";
 import { nextStreak, repsAreImplausible, scoreRun, streakBonus, isoWeekStart } from "@/lib/scoring";
 import type { RunResult } from "@/lib/types";
 import { db, finishPositionMs } from "./store";
@@ -81,6 +82,7 @@ export function finalize(sessionId: string, userId: string): RunResult & { alrea
     blocksCompleted: sc.blocksCompleted, completedSeconds: sc.completedSeconds, completedPct: sc.completedPct,
     streak, verified, flags, newBadges,
     totalXp: totalXpOf(userId), effort: p.effortRating, powerUp: p.powerUp,
+    levels: levelStates(s.timeline, { joinedOffsetMs: p.joinedOffsetMs, positionMs: pos, skipped, ended: true }),
   };
 }
 
@@ -101,6 +103,7 @@ export function runResult(sessionId: string, userId: string): RunResult | null {
     streak: d.streaks.get(userId)?.currentDays ?? 0, verified: p.verified ?? true, flags: p.flags,
     newBadges: d.userBadges.filter((b) => b.userId === userId && b.sessionId === sessionId).map((b) => b.code),
     totalXp: totalXpOf(userId), effort: p.effortRating, powerUp: p.powerUp,
+    levels: levelStates(s.timeline, { joinedOffsetMs: p.joinedOffsetMs, positionMs: Number(end?.payload.positionMs ?? 0), skipped, ended: true }),
   };
 }
 

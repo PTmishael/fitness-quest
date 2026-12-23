@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { controlClassAction } from "@/app/coach/actions";
 import { choosePowerUpAction, completeAction, reportRepsAction, skipStepAction } from "@/app/play/actions";
 import { activated, cues, stopSpeech, unlockAudio } from "@/lib/client/cueEngine";
@@ -15,6 +15,7 @@ import { formatClock, indexAt } from "@/lib/timeline";
 import type { ControlAction } from "@/lib/server/backend";
 import type { PlayerView, PowerUp } from "@/lib/types";
 import { blockStartMs, EXTRA_REST_MS, offerFor } from "@/lib/powerups";
+import { buildLevels, levelStates } from "@/lib/levels";
 import { useI18n } from "../I18nProvider";
 import { PlayerFrame } from "../PlayerFrame";
 import { ExerciseMedia, preloadMedia } from "../ExerciseMedia";
@@ -22,6 +23,8 @@ import { ClassChat } from "./ClassChat";
 import { CueToggles } from "./CueToggles";
 import { RepButton } from "./RepButton";
 import { POWER_ICON, PowerUpOffer } from "./PowerUpOffer";
+import { LevelMap, Stars } from "../levels/LevelMap";
+import { LevelMapSheet } from "../levels/LevelMapSheet";
 
 const TICK_MS = 100;
 
@@ -150,6 +153,24 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
   const progress = state.totalMs ? pos / state.totalMs : 0;
   const mineSkipped = skipped.has(idx);
 
+  // Level map (D-80): every block is a level; stars use the scoring credit rule.
+  const levelDefs = useMemo(() => buildLevels(tl), [tl]);
+  const levels = levelStates(tl, { joinedOffsetMs: view.joinedOffsetMs, positionMs: state.status === "lobby" ? -1 : pos, skipped, ended }, levelDefs);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [clearedToast, setClearedToast] = useState<{ title: string; stars: number; next: string | null } | null>(null);
+  const curLevel = ended ? -1 : levels.findIndex((l) => l.status === "current");
+  const prevLevel = useRef<number | null>(null);
+  useEffect(() => {
+    const was = prevLevel.current;
+    prevLevel.current = curLevel;
+    if (role !== "athlete" || was === null || was < 0 || curLevel === was || state.status === "lobby") return;
+    const done = levels[was];
+    if (!done || done.status === "missed") return;
+    setClearedToast({ title: done.title, stars: done.stars, next: levels[was + 1]?.title ?? null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curLevel]);
+  useEffect(() => { if (clearedToast) { const id = setTimeout(() => setClearedToast(null), 4000); return () => clearTimeout(id); } }, [clearedToast]);
+
   // Power-ups (§5): offered in the last 30 s of a block, one per session, athletes only.
   const offerBlock = role === "athlete" && state.status === "live" && !power && !ending && !view.finished ? offerFor(tl, pos) : null;
   const showOffer = offerBlock !== null && dismissedOffer !== offerBlock;
@@ -276,12 +297,27 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
         <button type="button" onClick={toggleTv} aria-label={t.player.tvMode} title={t.player.tvMode}
           className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xl"><span aria-hidden>📺</span></button>
       </header>
+      {!showOffer && state.status !== "lobby" && levels.length > 0 && (
+        <button type="button" onClick={() => setMapOpen(true)}
+          className="mx-auto mt-1 flex min-h-14 w-full max-w-3xl items-center gap-2 px-4 text-start text-sm">
+          <span aria-hidden className="text-lg">🗺️</span>
+          <span className="min-w-0 grow truncate">
+            {curLevel >= 0
+              ? <><b>{t.levels.levelOf(d(String(curLevel + 1)), d(String(levels.length)))}</b> · {levels[curLevel].title}</>
+              : <b>{t.levels.title}</b>}
+          </span>
+          <span className="shrink-0 font-bold text-accent">{t.levels.openMap}</span>
+        </button>
+      )}
       <div role="progressbar" aria-label={t.player.classProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}
-        className="mx-auto mt-3 h-1.5 w-full max-w-3xl px-4">
-        <div className="h-full overflow-hidden rounded-full bg-surface-2">
-          <div className="h-full" style={{ width: `${progress * 100}%`, background: SIGNAL_VAR[signal] }} />
-        </div>
+        className={`mx-auto flex h-2 w-full max-w-3xl gap-1 px-4 ${!showOffer && state.status !== "lobby" && levels.length > 0 ? "" : "mt-3"}`}>
+        {levels.map((l) => (
+          <div key={l.blockIndex} className="h-full overflow-hidden rounded-full bg-surface-2" style={{ flexGrow: l.endMs - l.startMs, flexBasis: 0 }}>
+            <div className="h-full" style={{ width: `${(l.status === "locked" ? 0 : l.status === "current" ? l.progress : 1) * 100}%`, background: SIGNAL_VAR[signal] }} />
+          </div>
+        ))}
       </div>
+      {mapOpen && <LevelMapSheet levels={levels} onClose={() => setMapOpen(false)} />}
 
       <main className="mx-auto flex w-full max-w-3xl grow flex-col items-center justify-center gap-4 px-4 py-4">
         {state.status === "lobby" ? (
@@ -289,11 +325,18 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
             <h1 className="text-3xl font-extrabold">{view.workoutTitle}</h1>
             <p role="status" className="text-xl text-prepare">{t.player.waiting}</p>
             <p className="text-muted">{t.player.athletes(state.participants)}</p>
+            {role === "host" && <button type="button" className="btn btn-primary text-xl" disabled={busy} onClick={() => void host("start")}>{t.host.start}</button>}
             <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); cues.chime(); cues.say(t.voice.test, lang); }}>
               🔔 {t.player.soundCheck}
             </button>
             <p className="max-w-xs text-sm text-muted">{t.player.soundCheckHint}</p>
-            {role === "host" && <button type="button" className="btn btn-primary text-xl" disabled={busy} onClick={() => void host("start")}>{t.host.start}</button>}
+            {levels.length > 0 && (
+              <section className="mt-2 flex w-full max-w-md flex-col gap-3 text-start" aria-label={t.levels.title}>
+                <h2 className="text-xl font-extrabold">{t.levels.title}</h2>
+                <p className="text-sm text-muted">{t.levels.firstUp(levels[0].title)}</p>
+                <LevelMap levels={levels} />
+              </section>
+            )}
           </div>
         ) : state.status === "ended" && role === "host" ? (
           <div className="flex flex-col items-center gap-4 text-center">
@@ -308,6 +351,13 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
             )}
             {lateNote && <p role="status" className="rounded-2xl bg-cool/15 px-4 py-2 text-cool">{t.player.lateJoin}</p>}
             {boostBanner && <p role="status" className="rounded-2xl bg-accent/15 px-4 py-2 font-bold text-accent [animation:fq-rise_240ms_ease-out]">{t.player.boostBanner}</p>}
+            {clearedToast && !showOffer && (
+              <p role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl bg-accent/15 px-4 py-2 text-center [animation:fq-rise_240ms_ease-out]">
+                <b className="text-accent">{clearedToast.stars === 3 ? t.levels.levelCleared : t.levels.levelDone}</b>
+                <Stars n={clearedToast.stars} />
+                {clearedToast.next && <span className="text-sm text-muted">{t.levels.nextLevel(clearedToast.next)}</span>}
+              </p>
+            )}
             {puMissed && <p role="status" className="rounded-2xl bg-surface-2 px-4 py-2 text-sm text-muted">{t.power.failed}</p>}
             {power && role === "athlete" && (
               <p className="rounded-full bg-surface-2 px-4 py-1.5 text-sm font-bold">

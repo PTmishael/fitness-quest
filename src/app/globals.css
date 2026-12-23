@@ -129,3 +129,17 @@
 }
 .fq-float { animation: fq-float 2.4s ease-out forwards; }
 @media (prefers-reduced-motion: reduce) { .fq-float { animation: fq-rise 300ms ease-out both; } }
+
+/* Level map (D-80): the level you're on glows; a ready chest wiggles once. */
+@keyframes fq-level-glow {
+  0%, 100% { box-shadow: 0 6px 0 #0b0c0e, 0 0 0 0 color-mix(in srgb, var(--color-accent) 55%, transparent); }
+  50% { box-shadow: 0 6px 0 #0b0c0e, 0 0 0 8px transparent; }
+}
+.fq-level-now { animation: fq-level-glow 1.8s ease-in-out infinite; }
+@keyframes fq-wiggle {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-9deg); } 40% { transform: rotate(9deg); }
+  60% { transform: rotate(-5deg); } 80% { transform: rotate(5deg); }
+}
+.fq-wiggle { animation: fq-wiggle 900ms ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .fq-level-now, .fq-wiggle { animation: none; } }

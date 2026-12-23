@@ -115,7 +115,7 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
   const lateXp = (await late.locator('section[aria-label="XP earned"] p').nth(1).textContent()).trim();
   log('late joiner XP', lateXp, '(only steps that started after joining)');
   assert(lateXp === '+13', 'late: Plank only');
-  await h.getByText('Class finished.').waitFor({ timeout: 10000 });
+  await h.getByRole('heading', { name: 'Class finished.' }).waitFor({ timeout: 10000 });
   log('host console shows Class finished');
 
   // ── Cue timing, from the finisher's log ──

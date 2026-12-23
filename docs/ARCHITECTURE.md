@@ -114,3 +114,8 @@ All copy lives in `src/i18n/en.ts`. `ar.ts` is type-checked against it, so a mis
 
 - **Exercise library:** `public/exercises.json` (873 exercises, made by `npm run library:gen` from the public-domain Free Exercise DB, pinned to one commit). The builder's picker (`ExercisePicker`) searches it by name, muscle, equipment and type; a picked step stores the photo link in `media_url`. Photos load from raw.githubusercontent.com at that pinned commit. YouTube links and direct image/video links still work for custom exercises (`ExerciseMedia` decides how to show each).
 - **Class chat:** `ClassChat` (four reactions that float up on every screen, plus a small chat sheet). Same "hint, then re-read" contract as the clock: Supabase broadcast on `chat:<session id>`, or SSE at `/api/sessions/[id]/chat` in Demo mode, plus a 15 s poll. TV mode shows only the floating reactions.
+
+## Level map (added after the design round)
+
+`src/lib/levels.ts` turns a session's timeline into levels (one per block) and scores each with the same `isCredited` rule the XP uses. `src/components/levels/` draws the map, the live map sheet and the chest. The class screen computes levels on every tick from the server clock; the summary gets them in `RunResult.levels`, which both backends build from the timeline plus your skip and finish events (members can already read those, so there's no new migration). See D-80 to D-84.
+

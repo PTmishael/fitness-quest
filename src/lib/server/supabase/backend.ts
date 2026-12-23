@@ -5,6 +5,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
 import type { Backend, HostView, ProfilePatch } from "../backend";
 import type { PlayerView, PowerUp, PowerUpResult, Profile, RunResult, SessionMode, SessionState, SessionStatus, TimelineItem, Workout, WorkoutBlock } from "@/lib/types";
 import type { ClassReportData } from "@/lib/report";
+import { levelStates } from "@/lib/levels";
 import { normalizeChat, type ChatMessage, type ChatView, type SendChatError } from "@/lib/chat";
 import { topWithPinned, type BoardRow, type BoardView, type FriendsView, type HistoryItem, type WeeklyChallenge, type AddFriendResult } from "@/lib/leaderboard";
 
@@ -262,16 +263,25 @@ export function supabaseBackend(): Backend {
       const sb = await client();
       const { data: { user } } = await sb.auth.getUser();
       if (!user) return null;
-      const [{ data: p }, { data: rows }, { data: badges }, { data: st }, { data: all }, { data: effort }] = await Promise.all([
-        sb.from("session_participants").select("finished_at, xp_awarded, completed_pct, verified, flags, power_up")
+      const [{ data: p }, { data: rows }, { data: badges }, { data: st }, { data: all }, { data: effort }, { data: sess }, { data: evs }] = await Promise.all([
+        sb.from("session_participants").select("finished_at, xp_awarded, completed_pct, verified, flags, power_up, joined_offset_ms")
           .eq("session_id", sessionId).eq("user_id", user.id).maybeSingle(),
         sb.from("xp_ledger").select("amount, reason, detail").eq("session_id", sessionId),
         sb.from("user_badges").select("badge_code").eq("session_id", sessionId),
         sb.from("streaks").select("current_days").maybeSingle(),
         sb.from("xp_ledger").select("amount"), // RLS: own rows only
         sb.rpc("my_effort", { p_session: sessionId }),
+        sb.from("sessions").select("timeline").eq("id", sessionId).maybeSingle(),
+        // Same rows finalize_participant reads: class-wide skips, your own skips and your "end".
+        sb.from("session_events").select("user_id, type, step_index, payload").eq("session_id", sessionId)
+          .in("type", ["skip_step", "skip_block", "end"]).or(`user_id.is.null,user_id.eq.${user.id}`),
       ]);
       if (!p?.finished_at) return null;
+      const E = (evs ?? []) as { user_id: string | null; type: string; step_index: number | null; payload: Record<string, unknown> | null }[];
+      const skipped = new Set(E.filter((e) => e.type !== "end" && e.step_index !== null).map((e) => e.step_index as number));
+      const endPos = Number(E.find((e) => e.type === "end" && e.user_id === user.id)?.payload?.positionMs ?? 0);
+      const levels = levelStates((sess?.timeline ?? []) as TimelineItem[],
+        { joinedOffsetMs: Number(p.joined_offset_ms ?? 0), positionMs: endPos, skipped, ended: true });
       const L = (rows ?? []) as { amount: number; reason: string; detail: Record<string, number> }[];
       const sum = (r: string) => L.filter((l) => l.reason === r).reduce((a, l) => a + l.amount, 0);
       return {
@@ -281,7 +291,7 @@ export function supabaseBackend(): Backend {
         streak: st?.current_days ?? 0, verified: p.verified ?? true, flags: p.flags ?? [],
         newBadges: (badges ?? []).map((b) => b.badge_code as string),
         totalXp: (all ?? []).reduce((a, r) => a + (r.amount as number), 0),
-        effort: (effort as number | null) ?? null, powerUp: (p.power_up as PowerUp | null) ?? null,
+        effort: (effort as number | null) ?? null, powerUp: (p.power_up as PowerUp | null) ?? null, levels,
       };
     },
 

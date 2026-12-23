@@ -9,6 +9,7 @@ import { BADGES } from "@/lib/seed";
 import { LevelRing } from "@/components/summary/LevelRing";
 import { EffortRating } from "@/components/summary/EffortRating";
 import { POWER_ICON } from "@/components/player/PowerUpOffer";
+import { LevelChest, LevelMap, LevelSummary } from "@/components/levels/LevelMap";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).summary.title };
@@ -31,6 +32,10 @@ export default async function SummaryPage({ params }: { params: Promise<{ sessio
     );
   }
   const full = r.completedPct >= 100;
+  const clearedKind = (k: string) => r.levels.some((l) => l.kind === k && l.status === "cleared");
+  const goals: [string, boolean][] = [
+    [t.levels.goals.arena, clearedKind("main")], [t.levels.goals.boss, clearedKind("finisher")], [t.levels.goals.full, full],
+  ];
   const rows: [string, number][] = [
     [t.summary.steps, r.stepXp], [t.summary.blockBonus, r.blockBonus], [t.summary.streakBonus, r.streakBonus], [r.powerUp ? t.summary.powerUpUsed(t.power[r.powerUp]) : t.summary.powerUp, r.powerUpXp],
   ];
@@ -42,6 +47,21 @@ export default async function SummaryPage({ params }: { params: Promise<{ sessio
         <p className="text-sm font-bold uppercase tracking-wide text-muted">{t.summary.xpEarned}</p>
         <p dir="ltr" className="text-7xl font-black tabular-nums text-accent">+{D(r.xp)}</p>
       </section>
+      {r.levels.length > 0 && (
+        <section className="flex flex-col gap-4" aria-label={t.levels.title}>
+          <h2 className="text-2xl font-extrabold">{t.levels.title}</h2>
+          <LevelSummary levels={r.levels} />
+          <LevelMap levels={r.levels} ended />
+          <LevelChest state={full ? "open" : "next"} />
+          <ul className="grid grid-cols-3 gap-2">
+            {goals.map(([label, on]) => (
+              <li key={label} className={`flex min-h-14 items-center gap-1.5 rounded-2xl px-2 py-2 text-xs font-bold ${on ? "bg-accent/15 text-ink" : "bg-surface text-muted"}`}>
+                <span aria-hidden className={on ? "text-accent" : ""}>{on ? "★" : "☆"}</span>{label}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className="card">
         <dl className="flex flex-col gap-2">
           {rows.filter(([, v]) => v > 0).map(([k, v]) => (

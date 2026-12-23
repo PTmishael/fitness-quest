@@ -1,3 +1,4 @@
+import type { LevelState } from "./levels";
 // Domain types shared by the UI, the demo-mode store and the Supabase adapter.
 // Field names mirror supabase/migrations/0001_core_schema.sql (camelCased).
 
@@ -125,6 +126,8 @@ export interface RunResult {
   totalXp: number;
   effort: number | null;
   powerUp: PowerUp | null;
+  /** Per-block "levels" with stars, for the level map (display only, D-80). */
+  levels: LevelState[];
 }
 
 export interface PowerUpResult {
