@@ -13,6 +13,7 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
   onChange: (patch: Partial<WorkoutStep>) => void; onMove: (delta: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void;
   onOpenLibrary: () => void;
 }) {
+  const [more, setMore] = useState(false);
   const { t, d } = useI18n();
   const b = t.builder;
   const [open, setOpen] = useState(issues.length > 0);
@@ -52,8 +53,7 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
             <ExerciseMedia url={step.mediaUrl} name={step.name} size="sm" />
             <button type="button" className="btn btn-secondary" onClick={onOpenLibrary}>{t.library.change}</button>
           </div>
-          <div className="grid grid-cols-[5rem_1fr] gap-3 sm:col-span-2">
-            <TextField label={b.emoji} value={step.emoji ?? ""} max={16} onChange={(v) => onChange({ emoji: v || null })} />
+          <div className="sm:col-span-2">
             <TextField label={b.stepName} value={step.name} max={LIMITS.stepName} invalid={issues.includes("step_name")}
               onChange={(v) => onChange({ name: v })} hint={issues.includes("step_name") ? b.issue.step_name : undefined} />
           </div>
@@ -99,15 +99,25 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
               </div>
             </>
           )}
-          <TextField label={b.cue} value={step.coachingCue} max={LIMITS.text} onChange={(v) => onChange({ coachingCue: v })} />
-          <TextField label={b.safety} value={step.safetyNote} max={LIMITS.text} onChange={(v) => onChange({ safetyNote: v })} />
-          <TextField label={b.equipment} value={step.equipment.join(", ")} max={200}
-            onChange={(v) => onChange({ equipment: v.split(/[,،]/).map((x) => x.trimStart()).filter((x, i, a) => x || i === a.length - 1) })} />
-          <TextField label={b.gameRule} value={step.gameRule ?? ""} max={LIMITS.text} onChange={(v) => onChange({ gameRule: v || null })} />
+          <div className="sm:col-span-2">
+            <TextField label={b.cue} value={step.coachingCue} max={LIMITS.text} onChange={(v) => onChange({ coachingCue: v })} />
+          </div>
           <div className="sm:col-span-2">
             <TextField label={b.media} value={step.mediaUrl ?? ""} max={500} type="url" dir="ltr"
               onChange={(v) => onChange({ mediaUrl: v || null })} />
           </div>
+          <div className="sm:col-span-2">
+            <button type="button" aria-expanded={more} onClick={() => setMore(!more)} className="btn btn-ghost !px-2 text-muted">
+              {more ? "−" : "+"} {b.moreOptions}
+            </button>
+          </div>
+          {more && <>
+            <TextField label={b.emoji} value={step.emoji ?? ""} max={16} onChange={(v) => onChange({ emoji: v || null })} />
+            <TextField label={b.safety} value={step.safetyNote} max={LIMITS.text} onChange={(v) => onChange({ safetyNote: v })} />
+            <TextField label={b.equipment} value={step.equipment.join(", ")} max={200}
+              onChange={(v) => onChange({ equipment: v.split(/[,،]/).map((x) => x.trimStart()).filter((x, i, a) => x || i === a.length - 1) })} />
+            <TextField label={b.gameRule} value={step.gameRule ?? ""} max={LIMITS.text} onChange={(v) => onChange({ gameRule: v || null })} />
+          </>}
           <div className="flex flex-wrap justify-end gap-1 sm:col-span-2">
             <span className="flex sm:hidden">
               <IconButton label={b.moveUp} onClick={() => onMove(-1)} disabled={index === 0}>↑</IconButton>

@@ -127,9 +127,17 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
 
   // Natural finish, or the class was ended by the host.
   useEffect(() => {
-    if (state.status === "ended" && role === "athlete" && !view.finished) void finish();
+    if (state.status === "ended" && role === "athlete" && !view.finished) {
+      // Play any cue still owed (the final chime) before we leave for the summary,
+      // in case the next clock tick never comes.
+      if (prevPos.current !== null) {
+        for (const c of cuesBetween(tl, prevPos.current, positionAt(Date.now()), state.totalMs)) fire(c);
+        prevPos.current = null;
+      }
+      void finish();
+    }
     if (state.status === "live" && pos >= state.totalMs && state.totalMs > 0) void finish();
-  }, [state.status, pos, state.totalMs, role, finish, view.finished]);
+  }, [state.status, pos, state.totalMs, role, finish, view.finished, tl, positionAt, fire]);
 
   // Team boost: someone in the class used it → a short banner on every screen.
   useEffect(() => {

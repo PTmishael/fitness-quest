@@ -32,6 +32,8 @@ const log = (...a) => console.log('✔', ...a);
 
   // 3. Remove a main block → drift warning → auto-balance
   const arena = c.locator('section[aria-label="Arena II · Push & core"]');
+  await arena.getByRole('button', { name: /^Arena II/ }).click();
+  await arena.getByRole('button', { name: /Block settings/ }).click();
   await arena.getByRole('button', { name: 'Remove' }).first().click();
   await c.getByText('More than 3 minutes off target.').waitFor();
   log('drift:', await c.getByRole('status').filter({ hasText: 'target' }).first().textContent());
@@ -42,6 +44,7 @@ const log = (...a) => console.log('✔', ...a);
 
   // 4. Publish blocked by a missing low-impact alternative
   const burpeeBlock = c.locator('section[aria-label="Boss round"]');
+  await burpeeBlock.getByRole('button', { name: /^Boss round/ }).click(); // blocks start folded (D-91)
   await burpeeBlock.getByRole('button', { name: /Phase 2 · Jump lunges/ }).click();
   await burpeeBlock.getByLabel('Low-impact alternative').fill('');
   await c.getByRole('button', { name: 'Publish' }).click();

@@ -89,7 +89,8 @@ export function BeatGame({ item, tempo, positionAt, running, remainingMs, signal
 }) {
   const { t, d } = useI18n();
   const durMs = item.durationS * 1000;
-  const [el, setEl] = useState(() => positionAt(Date.now()) - item.startMs);
+  // Start from the parent's clock (same on server and phone), then follow every frame.
+  const [el, setEl] = useState(() => durMs - remainingMs);
   useEffect(() => {
     let raf = 0;
     const loop = () => { setEl(positionAt(Date.now()) - item.startMs); raf = requestAnimationFrame(loop); };

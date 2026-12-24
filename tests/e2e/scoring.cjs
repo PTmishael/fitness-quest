@@ -51,7 +51,7 @@ const xpOf = async p => (await p.locator('section[aria-label="XP earned"] p').nt
   await h.getByRole('button', { name: /Add block/ }).click();
   await h.getByLabel('Block name').nth(1).fill('Finale');
   const steps2 = h.getByRole('button', { name: /New exercise — Edit details/ });
-  if (await steps2.count() === 0) await h.getByRole('button', { name: '+ Custom exercise' }).nth(1).click();
+  if (await steps2.count() === 0) await h.getByRole('button', { name: '+ Custom' }).nth(1).click();
   await h.getByRole('button', { name: /New exercise — Edit details/ }).click();
   await h.getByLabel('Exercise name').nth(1).fill('Plank');
   await h.getByRole('spinbutton', { name: 'Duration (s)' }).nth(1).fill('15');

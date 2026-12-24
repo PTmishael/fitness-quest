@@ -46,7 +46,7 @@ async function joinAs(browser, code, name) {
   for (let i = 0; i < names.length; i++) {
     if (i > 0) await h.getByRole('button', { name: /Add block/ }).click();
     await h.getByLabel('Block name').nth(i).fill(names[i][0]);
-    if (await h.getByRole('button', { name: /New exercise — Edit details/ }).count() === 0) await h.getByRole('button', { name: '+ Custom exercise' }).nth(i).click();
+    if (await h.getByRole('button', { name: /New exercise — Edit details/ }).count() === 0) await h.getByRole('button', { name: '+ Custom' }).nth(i).click();
     await h.getByRole('button', { name: /New exercise — Edit details/ }).first().click();
     await h.getByLabel('Exercise name').nth(i).fill(names[i][1]);
     await h.getByRole('spinbutton', { name: 'Duration (s)' }).nth(i).fill(names[i][2]);

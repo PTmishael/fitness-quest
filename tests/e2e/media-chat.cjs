@@ -34,7 +34,7 @@ async function joinAs(browser, code, name) {
   await h.getByRole('button', { name: 'New blank workout' }).click();
   await h.waitForURL('**/coach/workouts/**');
   await h.getByLabel('Workout title').fill('Library test');
-  await h.getByRole('button', { name: '+ Choose from library' }).first().click();
+  await h.getByRole('button', { name: '+ Library' }).first().click();
   const dlg = h.getByRole('dialog');
   await dlg.getByText(/\d+ exercises/).waitFor();
   await dlg.getByRole('searchbox').or(dlg.getByLabel('Search exercises')).first().fill('plank');
@@ -59,7 +59,7 @@ async function joinAs(browser, code, name) {
   log('swapped to Goblet Squat, duration kept at 14 s');
 
   // Unless it's from YouTube: a custom exercise with a video link
-  await h.getByRole('button', { name: '+ Custom exercise' }).click();
+  await h.getByRole('button', { name: '+ Custom' }).click();
   await h.getByRole('button', { name: /New exercise — Edit details/ }).click();
   await h.getByLabel('Exercise name').nth(1).fill('Coach demo');
   await h.getByLabel(/Video or picture link/).nth(1).fill('https://youtu.be/dQw4w9WgXcQ');

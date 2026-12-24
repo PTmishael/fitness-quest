@@ -90,6 +90,9 @@ export function Builder({ initial }: { initial: Workout }) {
 
   // Exercise library: add a new step to a block, or swap an existing step's exercise.
   const [picker, setPicker] = useState<{ block: number; step?: number } | null>(null);
+  // Blocks made in this visit start open (D-91); a one-block workout starts open too.
+  const freshBlocks = useRef(new Set<string>(initial.blocks.length === 1 ? [initial.blocks[0].id] : []));
+  const [moreOpen, setMoreOpen] = useState(false);
   const pick = (x: Parameters<typeof stepFromLibrary>[0]) => {
     if (!picker) return;
     const { block: bi, step: si } = picker;
@@ -171,8 +174,13 @@ export function Builder({ initial }: { initial: Workout }) {
         <Stepper label={b.targetLabel} value={Math.round(w.targetSeconds / 60)} min={5} max={120}
           onChange={(v) => update((x) => ({ ...x, targetSeconds: v * 60 }))} />
         <div className="sm:col-span-2">
-          <TextField label={b.descriptionLabel} value={w.description} max={500} multiline
-            onChange={(v) => update((x) => ({ ...x, description: v }))} />
+          <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)} className="btn btn-ghost !px-2 text-muted">
+            {moreOpen ? "−" : "+"} {b.moreDetails}
+          </button>
+          {moreOpen && (
+            <TextField label={b.descriptionLabel} value={w.description} max={500} multiline
+              onChange={(v) => update((x) => ({ ...x, description: v }))} />
+          )}
         </div>
       </fieldset>
 
@@ -180,11 +188,11 @@ export function Builder({ initial }: { initial: Workout }) {
 
       {w.blocks.map((bl, bi) => (
         <BlockCard
-          key={bl.id} block={bl} index={bi} count={w.blocks.length} disabled={readOnly}
+          key={bl.id} block={bl} index={bi} count={w.blocks.length} disabled={readOnly} startOpen={freshBlocks.current.has(bl.id)}
           issues={showIssues ? issues : issues.filter((i) => i.code === "needs_alt")}
           onChange={(patch) => setBlock(bi, (x) => ({ ...x, ...patch }))}
           onMove={(delta) => update((x) => ({ ...x, blocks: move(x.blocks, bi, delta) }))}
-          onDuplicate={() => update((x) => ({ ...x, blocks: [...x.blocks.slice(0, bi + 1), cloneBlock(bl), ...x.blocks.slice(bi + 1)] }))}
+          onDuplicate={() => update((x) => { const c = cloneBlock(bl); freshBlocks.current.add(c.id); return { ...x, blocks: [...x.blocks.slice(0, bi + 1), c, ...x.blocks.slice(bi + 1)] }; })}
           onRemove={() => update((x) => ({ ...x, blocks: x.blocks.filter((_, i) => i !== bi) }))}
           onAddStep={() => setBlock(bi, (x) => ({ ...x, steps: [...x.steps, newStep()] }))}
           onOpenLibrary={(si) => setPicker({ block: bi, step: si })}
@@ -201,10 +209,10 @@ export function Builder({ initial }: { initial: Workout }) {
 
       {!readOnly && w.blocks.length < LIMITS.blocks && (
         <button type="button" className="btn btn-secondary self-start"
-          onClick={() => update((x) => ({
-            ...x,
-            blocks: [...x.blocks, { id: uuid(), kind: "main", title: b.newBlock, gameFraming: "", rounds: 1, restBetweenStepsSeconds: 0, steps: [newStep()] }],
-          }))}>
+          onClick={() => update((x) => {
+            const id = uuid(); freshBlocks.current.add(id);
+            return { ...x, blocks: [...x.blocks, { id, kind: "main", title: b.newBlock, gameFraming: "", rounds: 1, restBetweenStepsSeconds: 0, steps: [newStep()] }] };
+          })}>
           + {b.addBlock}
         </button>
       )}

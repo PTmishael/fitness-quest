@@ -169,7 +169,12 @@ const en = {
     unsaved: "Unsaved changes",
     saveFailed: "Couldn't save. Check the highlighted fields.",
     readOnlyArchived: "This workout is archived. Restore it to edit.",
-    publishedNote: "Published. Edits apply to classes opened after they're saved.",
+    publishedNote: "✓ Published. Changes count from the next class.",
+    blockSettings: "Block settings",
+    moreOptions: "More options",
+    addLibrary: "Library",
+    addCustom: "Custom",
+    moreDetails: "More details",
     issuesTitle: (n: number) => (n === 1 ? "1 thing to fix before publishing" : `${n} things to fix before publishing`),
     issue: {
       title: "Give the workout a title.",
@@ -518,7 +523,7 @@ const en = {
     tempo: (d: string, h: string, u: string) => `${d} seconds down, ${h} pause, ${u} up`,
     reps: (a: string, b: string) => `${a} of ${b} reps`,
     builderLabel: "Beat game",
-    builderHint: "Seconds down · pause · up. The notes fall at this pace.",
+    builderHint: "Seconds down · pause · up",
     off: "Off",
   },
   levels: {
