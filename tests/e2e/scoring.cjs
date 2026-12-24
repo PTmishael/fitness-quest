@@ -30,7 +30,7 @@ async function joinAs(browser, code, name) {
   await p.waitForURL('**/play/**');
   return p;
 }
-const xpOf = async p => (await p.locator('section[aria-label="XP earned"] p').nth(1).textContent()).trim();
+const xpOf = async p => (await p.locator('section[aria-label="XP earned"] p').nth(0).textContent()).trim();
 
 (async () => {
   const b = await chromium.launch();

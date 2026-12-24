@@ -9,7 +9,7 @@ import { BADGES } from "@/lib/seed";
 import { LevelRing } from "@/components/summary/LevelRing";
 import { EffortRating } from "@/components/summary/EffortRating";
 import { POWER_ICON } from "@/components/player/PowerUpOffer";
-import { LevelChest, LevelMap, LevelSummary } from "@/components/levels/LevelMap";
+import { LevelChest, LevelStrip, LevelSummary } from "@/components/levels/LevelMap";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getT()).summary.title };
@@ -32,70 +32,60 @@ export default async function SummaryPage({ params }: { params: Promise<{ sessio
     );
   }
   const full = r.completedPct >= 100;
-  const clearedKind = (k: string) => r.levels.some((l) => l.kind === k && l.status === "cleared");
-  const goals: [string, boolean][] = [
-    [t.levels.goals.arena, clearedKind("main")], [t.levels.goals.boss, clearedKind("finisher")], [t.levels.goals.full, full],
-  ];
   const rows: [string, number][] = [
-    [t.summary.steps, r.stepXp], [t.summary.blockBonus, r.blockBonus], [t.summary.streakBonus, r.streakBonus], [r.powerUp ? t.summary.powerUpUsed(t.power[r.powerUp]) : t.summary.powerUp, r.powerUpXp],
+    [t.summary.steps, r.stepXp], [t.summary.blockBonus, r.blockBonus], [t.summary.streakBonus, r.streakBonus], [t.summary.powerUp, r.powerUpXp],
   ];
+  const stat = "card flex flex-col items-center gap-1 !p-3 text-center";
+  // Simple summary (D-90): big XP, the run as tiles with stars, then a one-tap rating.
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-5 pt-4">
-      <h1 className="text-4xl font-extrabold">{full ? t.summary.title : t.summary.partialTitle}</h1>
-      {!full && <p className="text-muted">{t.summary.partialBody}</p>}
-      <section className="card flex flex-col items-center gap-1 text-center" aria-label={t.summary.xpEarned}>
-        <p className="text-sm font-bold uppercase tracking-wide text-muted">{t.summary.xpEarned}</p>
+      <h1 className="text-center text-4xl font-extrabold">{full ? t.summary.title : t.summary.partialTitle}</h1>
+      <section className="card flex flex-col items-center gap-3 text-center" aria-label={t.summary.xpEarned}>
         <p dir="ltr" className="text-7xl font-black tabular-nums text-accent">+{D(r.xp)}</p>
-      </section>
-      {r.levels.length > 0 && (
-        <section className="flex flex-col gap-4" aria-label={t.levels.title}>
-          <h2 className="text-2xl font-extrabold">{t.levels.title}</h2>
+        <p className="text-sm font-bold uppercase tracking-wide text-muted">{t.summary.xpEarned}</p>
+        {r.levels.length > 0 && <>
+          <LevelStrip levels={r.levels} ended />
           <LevelSummary levels={r.levels} />
-          <LevelMap levels={r.levels} ended />
-          <LevelChest state={full ? "open" : "next"} />
-          <ul className="grid grid-cols-3 gap-2">
-            {goals.map(([label, on]) => (
-              <li key={label} className={`flex min-h-14 items-center gap-1.5 rounded-2xl px-2 py-2 text-xs font-bold ${on ? "bg-accent/15 text-ink" : "bg-surface text-muted"}`}>
-                <span aria-hidden className={on ? "text-accent" : ""}>{on ? "★" : "☆"}</span>{label}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section className="card">
-        <dl className="flex flex-col gap-2">
-          {rows.filter(([, v]) => v > 0).map(([k, v]) => (
-            <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd dir="ltr" className="font-bold tabular-nums">+{D(v)}</dd></div>
-          ))}
-        </dl>
-      </section>
-      <LevelRing totalXp={r.totalXp} gained={r.xp} />
-      <EffortRating sessionId={sessionId} initial={r.effort} />
-      <section className="grid grid-cols-2 gap-3">
-        <div className="card !p-4"><p className="text-sm text-muted">{t.summary.activeTime}</p><p className="text-2xl font-extrabold tabular-nums"><bdi>{D(formatClock(r.completedSeconds))}</bdi></p></div>
-        <div className="card !p-4"><p className="text-2xl font-extrabold">{t.summary.completed(D(Math.round(r.completedPct)))}</p></div>
-        <div className="card !p-4"><p className="font-bold">{t.summary.blocks(D(r.blocksCompleted))}</p></div>
-        <div className="card !p-4"><p className="font-bold">🔥 {t.summary.streak(D(r.streak))}</p></div>
+        </>}
       </section>
       {r.newBadges.length > 0 && (
-        <section className="card">
-          <h2 className="mb-3 font-bold text-muted">{t.summary.newBadges}</h2>
-          <ul className="flex flex-wrap gap-2">
+        <section className="card flex flex-col items-center gap-3 border-2 border-accent/50 text-center">
+          <h2 className="text-xl font-extrabold">{t.summary.newBadges}</h2>
+          <ul className="flex flex-wrap justify-center gap-3">
             {r.newBadges.map((c) => (
-              <li key={c} className="flex items-center gap-2 rounded-full bg-surface-2 px-4 py-2 font-bold">
-                <span aria-hidden>{BADGES.find((x) => x.code === c)?.icon}</span>
+              <li key={c} className="flex flex-col items-center gap-1 font-bold">
+                <span aria-hidden className="text-5xl">{BADGES.find((x) => x.code === c)?.icon}</span>
                 {t.summary.badge[c as keyof typeof t.summary.badge] ?? c}
               </li>
             ))}
           </ul>
         </section>
       )}
-      {r.powerUp && r.powerUpXp === 0 && (
-        <p className="card !py-4 font-bold"><span aria-hidden>{POWER_ICON[r.powerUp]} </span>{t.summary.powerUpUsed(t.power[r.powerUp])}</p>
+      {full && <LevelChest state="open" />}
+      <EffortRating sessionId={sessionId} initial={r.effort} />
+      <section className="grid grid-cols-3 gap-3">
+        <div className={stat} aria-label={t.summary.activeTime}><span aria-hidden className="text-3xl">⏱️</span><p className="text-xl font-extrabold tabular-nums"><bdi>{D(formatClock(r.completedSeconds))}</bdi></p></div>
+        <div className={stat} aria-label={t.summary.completed(D(Math.round(r.completedPct)))}><span aria-hidden className="text-3xl">✅</span><p dir="ltr" className="text-xl font-extrabold tabular-nums">{D(Math.round(r.completedPct))}%</p></div>
+        <div className={stat} aria-label={t.summary.streak(D(r.streak))}><span aria-hidden className="text-3xl">🔥</span><p className="text-xl font-extrabold tabular-nums">{D(r.streak)}</p></div>
+      </section>
+      <LevelRing totalXp={r.totalXp} gained={r.xp} />
+      {r.powerUp && (
+        <p className="card !py-4 text-center font-bold"><span aria-hidden>{POWER_ICON[r.powerUp]} </span>{t.summary.powerUpUsed(t.power[r.powerUp])}</p>
       )}
       {!r.verified && <p className="card text-prepare">{t.summary.unverified}</p>}
-      <Link href="/community" className="btn btn-secondary">{t.home.openCommunity}</Link>
-      <Link href="/" className="btn btn-primary">{t.summary.home}</Link>
+      <details className="card !py-4">
+        <summary className="flex min-h-10 cursor-pointer items-center font-bold text-muted">{t.summary.xpBreakdown}</summary>
+        <dl className="mt-3 flex flex-col gap-2">
+          {rows.filter(([, v]) => v > 0).map(([k, v]) => (
+            <div key={k} className="flex justify-between gap-4"><dt className="text-muted">{k}</dt><dd dir="ltr" className="font-bold tabular-nums">+{D(v)}</dd></div>
+          ))}
+          <div className="flex justify-between gap-4"><dt className="text-muted">{t.summary.blocks(D(r.blocksCompleted))}</dt></div>
+        </dl>
+      </details>
+      <div className="grid grid-cols-2 gap-3">
+        <Link href="/community" className="btn btn-secondary"><span aria-hidden>🏆</span> {t.home.communityTitle}</Link>
+        <Link href="/" className="btn btn-primary">{t.summary.home}</Link>
+      </div>
     </div>
   );
 }

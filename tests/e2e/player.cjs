@@ -102,17 +102,17 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
   await leaver.waitForFunction(() => document.querySelector('h2')?.textContent?.includes('Rest'), null, { timeout: 15000 });
   await leaver.getByRole('button', { name: 'End session' }).click();
   await leaver.waitForURL('**/summary');
-  const leaverXp = await leaver.locator('section[aria-label="XP earned"] p').nth(1).textContent();
+  const leaverXp = await leaver.locator('section[aria-label="XP earned"] p').nth(0).textContent();
   log('early leaver (ended during rest) summary:', leaverXp, '|', await leaver.locator('h1').textContent());
   assert(leaverXp.trim() === '+21', 'partial XP: 16 s × 1.3 = 21');
 
   // ── Reps-free natural finish: the finisher is redirected to the summary automatically ──
   await finisher.waitForURL('**/summary', { timeout: 30000 });
-  const finXp = (await finisher.locator('section[aria-label="XP earned"] p').nth(1).textContent()).trim();
+  const finXp = (await finisher.locator('section[aria-label="XP earned"] p').nth(0).textContent()).trim();
   log('finisher summary:', finXp, '| badges:', await finisher.locator('li').allTextContents());
   assert(finXp === '+70', 'full XP 34 + block 50 capped at 26 credited s + streak 10');
   await late.waitForURL('**/summary', { timeout: 10000 });
-  const lateXp = (await late.locator('section[aria-label="XP earned"] p').nth(1).textContent()).trim();
+  const lateXp = (await late.locator('section[aria-label="XP earned"] p').nth(0).textContent()).trim();
   log('late joiner XP', lateXp, '(only steps that started after joining)');
   assert(lateXp === '+13', 'late: Plank only');
   await h.getByRole('heading', { name: 'Class finished.' }).waitFor({ timeout: 10000 });

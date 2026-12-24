@@ -23,7 +23,7 @@ import { ClassChat } from "./ClassChat";
 import { CueToggles } from "./CueToggles";
 import { RepButton } from "./RepButton";
 import { POWER_ICON, PowerUpOffer } from "./PowerUpOffer";
-import { LevelMap, Stars } from "../levels/LevelMap";
+import { LevelStrip, Stars } from "../levels/LevelMap";
 import { LevelMapSheet } from "../levels/LevelMapSheet";
 import { BeatGame, PHASE_COLOR } from "./BeatGame";
 import { beatAt } from "@/lib/tempo";
@@ -336,18 +336,17 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
         {state.status === "lobby" ? (
           <div className="flex flex-col items-center gap-5 text-center">
             <h1 className="text-3xl font-extrabold">{view.workoutTitle}</h1>
-            <p role="status" className="text-xl text-prepare">{t.player.waiting}</p>
-            <p className="text-muted">{t.player.athletes(state.participants)}</p>
+            <p role="status" className="flex items-center gap-2 text-2xl font-bold text-prepare"><span aria-hidden className="fq-pulse">⏳</span>{t.player.waiting}</p>
+            <p className="text-lg text-muted"><span aria-hidden>👥 </span>{t.player.athletes(state.participants)}</p>
             {role === "host" && <button type="button" className="btn btn-primary text-xl" disabled={busy} onClick={() => void host("start")}>{t.host.start}</button>}
             <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); cues.chime(); cues.say(t.voice.test, lang); }}>
               🔔 {t.player.soundCheck}
             </button>
-            <p className="max-w-xs text-sm text-muted">{t.player.soundCheckHint}</p>
             {levels.length > 0 && (
-              <section className="mt-2 flex w-full max-w-md flex-col gap-3 text-start" aria-label={t.levels.title}>
+              <section className="card mt-2 flex w-full max-w-md flex-col items-center gap-3" aria-label={t.levels.title}>
                 <h2 className="text-xl font-extrabold">{t.levels.title}</h2>
-                <p className="text-sm text-muted">{t.levels.firstUp(levels[0].title)}</p>
-                <LevelMap levels={levels} />
+                <LevelStrip levels={levels} />
+                <p className="text-muted">{t.levels.firstUp(levels[0].title)}</p>
               </section>
             )}
           </div>

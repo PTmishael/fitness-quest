@@ -129,3 +129,35 @@ export function LevelChest({ state }: { state: "locked" | "open" | "next" }) {
     </div>
   );
 }
+
+/**
+ * Compact level strip (D-90): one coloured tile per level with its stars —
+ * the whole run at a glance, no reading needed. Status is spoken, not shown.
+ */
+export function LevelStrip({ levels, ended = false }: { levels: LevelState[]; ended?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <ol className="flex flex-wrap justify-center gap-2" aria-label={t.levels.title}>
+      {levels.map((l) => {
+        const locked = l.status === "locked";
+        const now = l.status === "current";
+        const statusText = locked && ended ? t.levels.status.notReached : t.levels.status[l.status];
+        return (
+          <li key={l.blockIndex} className={`flex w-16 flex-col items-center gap-1 rounded-2xl p-1 ${now ? "fq-level-now bg-surface" : ""}`}>
+            <span aria-hidden className={`relative flex size-13 items-center justify-center rounded-2xl text-2xl ${locked ? "opacity-35" : ""}`}
+              style={{ background: LEVEL_COLOR[l.kind], boxShadow: "inset 0 -4px 0 rgb(0 0 0 / 0.25)" }}>
+              {LEVEL_ICON[l.kind]}
+              {l.status === "cleared" && (
+                <span className="absolute -end-1 -top-1 flex size-6 items-center justify-center rounded-full bg-accent text-accent-ink">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5 9-10" /></svg>
+                </span>
+              )}
+            </span>
+            <Stars n={l.stars} size={13} />
+            <span className="sr-only">{l.title}: {statusText}</span>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}

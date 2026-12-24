@@ -111,10 +111,8 @@ async function joinAs(browser, code, name) {
   const l3 = (await items.nth(2).innerText());
   assert(/Played/.test(l3) && !/Not played/.test(l3), 'level 3 in progress → played, got ' + l3);
   await A.getByText('2 of 3 levels cleared').waitFor();
-  await A.getByText(/The chest waits for your next full run/).waitFor();
-  await A.getByText('Arena cleared').waitFor();
   assert(await overflow(A) === 0, 'summary fits 375 px');
-  log('summary: levels 1–2 cleared, level 3 played · "2 of 3 levels cleared" · chest waits');
+  log('summary: level tiles — 1–2 cleared, 3 played · "2 of 3 levels cleared"');
   await A.screenshot({ path: (process.env.SHOTS_DIR || '/tmp/') + 'levels-summary.png', fullPage: true });
 
   // Arabic: same summary, RTL, no overflow or clipped text.
