@@ -1,3 +1,4 @@
+import { defaultTempoFor } from "./tempo";
 import { LEVEL_INTENSITY, libraryImage, type LibraryExercise } from "./exerciseLibrary";
 import type { WorkoutStep } from "./types";
 import { LIMITS } from "./validate";
@@ -17,7 +18,7 @@ export function stepFromLibrary(x: LibraryExercise, id: string): WorkoutStep {
     type: stretch ? "hold" : "time", durationSeconds: stretch ? 45 : 40, targetReps: null,
     intensity: LEVEL_INTENSITY[x.l], isHighImpact: x.c === "plyometrics",
     coachingCue: cueFrom(x), safetyNote: "", lowImpactAlternative: null,
-    equipment: x.e ? [x.e] : [], gameRule: null,
+    equipment: x.e ? [x.e] : [], gameRule: null, tempo: defaultTempoFor(x.n),
   };
 }
 
@@ -26,5 +27,6 @@ export function applyLibrary(s: WorkoutStep, x: LibraryExercise): WorkoutStep {
   return {
     ...s, name: x.n.slice(0, LIMITS.stepName), mediaUrl: libraryImage(x.id), emoji: null,
     equipment: x.e ? [x.e] : [], coachingCue: s.coachingCue || cueFrom(x),
+    tempo: s.tempo ?? (s.type === "rest" ? null : defaultTempoFor(x.n)),
   };
 }

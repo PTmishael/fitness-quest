@@ -57,9 +57,9 @@ w.blocks.forEach((b, bi) => {
   );
   b.steps.forEach((s, si) => {
     out.push(
-      `insert into public.workout_steps (id, block_id, position, name, media_url, emoji, type, duration_seconds, target_reps, intensity, is_high_impact, coaching_cue, safety_note, low_impact_alternative, equipment, game_rule) values (` +
+      `insert into public.workout_steps (id, block_id, position, name, media_url, emoji, type, duration_seconds, target_reps, intensity, is_high_impact, coaching_cue, safety_note, low_impact_alternative, equipment, game_rule, tempo) values (` +
         [s.id, b.id, si, s.name, s.mediaUrl, s.emoji, s.type, s.durationSeconds, s.targetReps, s.intensity, s.isHighImpact, s.coachingCue, s.safetyNote, s.lowImpactAlternative, s.equipment, s.gameRule].map(q).join(", ") +
-        ");",
+        `, ${s.tempo ? q(JSON.stringify(s.tempo)) + "::jsonb" : "null"});`,
     );
   });
 });

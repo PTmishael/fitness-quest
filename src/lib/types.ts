@@ -1,3 +1,4 @@
+import type { Tempo } from "./tempo";
 import type { LevelState } from "./levels";
 // Domain types shared by the UI, the demo-mode store and the Supabase adapter.
 // Field names mirror supabase/migrations/0001_core_schema.sql (camelCased).
@@ -42,6 +43,8 @@ export interface WorkoutStep {
   lowImpactAlternative: string | null;
   equipment: string[];
   gameRule: string | null;
+  /** Beat game tempo (D-85): seconds down · pause · up. */
+  tempo: Tempo | null;
 }
 
 export interface WorkoutBlock {
@@ -89,6 +92,8 @@ export interface TimelineItem {
   alt: string | null;
   equipment: string[];
   gameRule: string | null;
+  /** Missing in timelines frozen before the beat game existed. */
+  tempo?: Tempo | null;
   startMs: number;
   autoRest?: boolean;
 }

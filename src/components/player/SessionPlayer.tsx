@@ -25,6 +25,8 @@ import { RepButton } from "./RepButton";
 import { POWER_ICON, PowerUpOffer } from "./PowerUpOffer";
 import { LevelMap, Stars } from "../levels/LevelMap";
 import { LevelMapSheet } from "../levels/LevelMapSheet";
+import { BeatGame, PHASE_COLOR } from "./BeatGame";
+import { beatAt } from "@/lib/tempo";
 
 const TICK_MS = 100;
 
@@ -226,6 +228,10 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
     if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy)) setAltFor(altFor === idx ? null : idx);
   };
 
+  const frameNote = state.status === "paused" ? (role === "host" ? t.player.paused : t.player.pausedByCoach)
+    : bonusLeftMs > 0 ? t.player.bonusRest(d(String(Math.ceil(bonusLeftMs / 1000))))
+    : mineSkipped ? t.player.skippedMine : undefined;
+
   // Chat + reactions: class mode only, while the class hasn't ended (D-77).
   const chatOn = !!state.joinCode && state.status !== "ended";
 
@@ -236,6 +242,8 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
       {ending ? t.player.saving : endLabel}
     </button>
   );
+
+  const tvBeat = tv && item && item.type !== "rest" && item.tempo ? beatAt(item.tempo, item.durationS, pos - item.startMs, item.targetReps) : null;
 
   // ─────────────── TV / gym mode ───────────────
   if (tv) {
@@ -262,6 +270,11 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
               <p role="timer" className={`text-[30vmin] font-black leading-none tabular-nums ${signal === "rest" ? "fq-pulse" : ""}`} style={{ color: SIGNAL_VAR[signal] }}>
                 {d(String(Math.ceil(remaining / 1000)))}
               </p>
+              {tvBeat && item?.tempo && (
+                <p className="text-[6vmin] font-extrabold" style={{ color: tvBeat.finished ? undefined : PHASE_COLOR[tvBeat.phase] }}>
+                  {tvBeat.finished ? t.beat.breathe : t.beat.phase[tvBeat.phase]} · <bdi className="tabular-nums">{d(String(tvBeat.done))} / {d(String(tvBeat.total))}</bdi>
+                </p>
+              )}
               {next && <p className="text-[4vmin] font-bold text-white/80">{t.sim.next(next.type === "rest" ? t.sim.rest : next.name)}</p>}
               {state.status === "paused" && <p className="mt-4 text-[4vmin] font-bold text-prepare">{t.player.paused}</p>}
             </>
@@ -364,15 +377,21 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
                 <span aria-hidden>{POWER_ICON[power.power]} </span>{t.power.active(t.power[power.power], powerBlockTitle(power.block))}
               </p>
             )}
-            <PlayerFrame
-              item={item} next={next} remainingMs={remaining} signal={signal} compact={showOffer}
-              altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
-              dimmed={mineSkipped}
-              note={state.status === "paused" ? (role === "host" ? t.player.paused : t.player.pausedByCoach)
-                : bonusLeftMs > 0 ? t.player.bonusRest(d(String(Math.ceil(bonusLeftMs / 1000))))
-                : mineSkipped ? t.player.skippedMine : undefined}
-            />
-            {role === "athlete" && item?.type === "reps" && item.targetReps && !mineSkipped && (
+            {item && item.type !== "rest" && item.tempo ? (
+              <BeatGame
+                item={item} tempo={item.tempo} positionAt={positionAt} running={state.status === "live" && state.running}
+                remainingMs={remaining} signal={signal} compact={showOffer}
+                altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
+                dimmed={mineSkipped} note={frameNote}
+              />
+            ) : (
+              <PlayerFrame
+                item={item} next={next} remainingMs={remaining} signal={signal} compact={showOffer}
+                altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
+                dimmed={mineSkipped} note={frameNote}
+              />
+            )}
+            {role === "athlete" && item?.type === "reps" && item.targetReps && !item.tempo && !mineSkipped && (
               <RepButton count={reps[idx] ?? 0} target={item.targetReps} disabled={state.status !== "live"}
                 onRep={() => setReps((r) => ({ ...r, [idx]: (r[idx] ?? 0) + 1 }))} />
             )}

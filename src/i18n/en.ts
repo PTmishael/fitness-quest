@@ -520,6 +520,15 @@ const en = {
     mutedList: "Muted",
     charsLeft: (n: string) => `${n} characters left`,
   },
+  beat: {
+    phase: { down: "Down", hold: "Pause", up: "Up" },
+    breathe: "Breathe",
+    tempo: (d: string, h: string, u: string) => `${d} seconds down, ${h} pause, ${u} up`,
+    reps: (a: string, b: string) => `${a} of ${b} reps`,
+    builderLabel: "Beat game",
+    builderHint: "Seconds down · pause · up. The notes fall at this pace.",
+    off: "Off",
+  },
   levels: {
     title: "Today's run",
     level: (n: string) => `Level ${n}`,

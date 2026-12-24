@@ -517,6 +517,15 @@ const ar: Dict = {
     mutedList: "مكتومون",
     charsLeft: (n: string) => `متبقٍ ${n} حرفًا`,
   },
+  beat: {
+    phase: { down: "للأسفل", hold: "ثبات", up: "للأعلى" },
+    breathe: "تنفّس",
+    tempo: (d, h, u) => `${d} ثوانٍ للأسفل، ${h} ثبات، ${u} للأعلى`,
+    reps: (a, b) => `${a} من ${b} تكرارات`,
+    builderLabel: "لعبة الإيقاع",
+    builderHint: "ثوانٍ للأسفل · ثبات · للأعلى. تسقط النوتات بهذا الإيقاع.",
+    off: "إيقاف",
+  },
   levels: {
     title: "جولة اليوم",
     level: (n) => `المستوى ${n}`,

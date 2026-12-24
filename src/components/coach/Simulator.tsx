@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BeatGame } from "../player/BeatGame";
 import { indexAt, formatClock, timelineTotalMs } from "@/lib/timeline";
 import { signalFor } from "@/lib/signals";
 import type { TimelineItem } from "@/lib/types";
@@ -37,6 +38,10 @@ export function Simulator({ timeline, onClose }: { timeline: TimelineItem[]; onC
   }, [playing, speed, total]);
 
   const ended = pos >= total;
+  // The beat game reads the clock on every frame; in the simulator that's the scrubbed position.
+  const posRef = useRef(pos);
+  posRef.current = pos;
+  const simPos = useCallback(() => posRef.current, []);
   const idx = indexAt(timeline, pos);
   const item = ended ? undefined : timeline[idx];
   const next = ended ? undefined : timeline[idx + 1];
@@ -87,7 +92,9 @@ export function Simulator({ timeline, onClose }: { timeline: TimelineItem[]; onC
       </div>
 
       <div className="mx-auto flex w-full max-w-3xl grow items-center px-4">
-        <PlayerFrame item={item} next={next} remainingMs={remaining} signal={signalFor(item, remaining, ended)} compact />
+        {item && item.type !== "rest" && item.tempo
+          ? <BeatGame item={item} tempo={item.tempo} positionAt={simPos} running={false} remainingMs={remaining} signal={signalFor(item, remaining, ended)} />
+          : <PlayerFrame item={item} next={next} remainingMs={remaining} signal={signalFor(item, remaining, ended)} compact />}
       </div>
 
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 pb-6 pt-4">

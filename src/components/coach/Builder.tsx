@@ -83,7 +83,7 @@ export function Builder({ initial }: { initial: Workout }) {
 
   const newStep = (): WorkoutStep => ({
     id: uuid(), name: b.newStep, mediaUrl: null, emoji: "💪", type: "time", durationSeconds: 40, targetReps: null,
-    intensity: "medium", isHighImpact: false, coachingCue: "", safetyNote: "", lowImpactAlternative: null, equipment: [], gameRule: null,
+    intensity: "medium", isHighImpact: false, coachingCue: "", safetyNote: "", lowImpactAlternative: null, equipment: [], gameRule: null, tempo: null,
   });
 
   const isPlaceholder = (s: WorkoutStep) => s.name === b.newStep && !s.mediaUrl && !s.coachingCue && !s.safetyNote;

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { Intensity, StepType, WorkoutStep } from "@/lib/types";
 import { LIMITS, type IssueCode } from "@/lib/validate";
+import { TEMPO_PRESETS, tempoFromKey, tempoKey } from "@/lib/tempo";
 import { useI18n } from "../I18nProvider";
 import { IconButton, Segmented, Stepper, TextField } from "./controls";
 import { ExerciseMedia } from "../ExerciseMedia";
@@ -59,7 +60,7 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
           <div className="sm:col-span-2">
             <Segmented<StepType> label={b.type} value={step.type}
               options={(["time", "reps", "hold", "rest"] as const).map((v) => ({ value: v, label: b.types[v] }))}
-              onChange={(v) => onChange({ type: v, targetReps: v === "reps" ? step.targetReps ?? 10 : null, ...(v === "rest" ? { intensity: "easy", isHighImpact: false } : {}) })} />
+              onChange={(v) => onChange({ type: v, targetReps: v === "reps" ? step.targetReps ?? 10 : null, ...(v === "rest" ? { intensity: "easy", isHighImpact: false, tempo: null } : {}) })} />
           </div>
           <Stepper label={b.duration} value={step.durationSeconds} min={LIMITS.duration[0]} max={LIMITS.duration[1]} step={5}
             onChange={(v) => onChange({ durationSeconds: v })} />
@@ -72,6 +73,16 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
               <Segmented<Intensity> label={b.intensity} value={step.intensity}
                 options={(["easy", "medium", "hard"] as const).map((v) => ({ value: v, label: b.intensities[v] }))}
                 onChange={(v) => onChange({ intensity: v })} />
+            </div>
+          )}
+          {step.type !== "rest" && (
+            <div className="sm:col-span-2">
+              <Segmented<string> label={t.beat.builderLabel} value={tempoKey(step.tempo)}
+                options={[{ value: "off", label: t.beat.off },
+                  ...[...TEMPO_PRESETS, ...(step.tempo && !TEMPO_PRESETS.some((p) => tempoKey(p) === tempoKey(step.tempo)) ? [step.tempo] : [])]
+                    .map((p) => ({ value: tempoKey(p), label: `${d(String(p.down))}·${d(String(p.hold))}·${d(String(p.up))}` }))]}
+                onChange={(v) => onChange({ tempo: tempoFromKey(v) })} />
+              <p className="mt-1 text-sm text-muted">{t.beat.builderHint}</p>
             </div>
           )}
           {step.type !== "rest" && (

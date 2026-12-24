@@ -75,6 +75,15 @@ export const cues = {
     speechSynthesis.speak(u);
   },
   tap() { vibrate(12); },
+  /** Beat game (D-85): a quiet, low tick at each move. Never over speech. */
+  soft(kind: "down" | "hold" | "up") {
+    if (typeof speechSynthesis !== "undefined" && speechSynthesis.speaking) return;
+    if (getCueSettings().sound) {
+      const [a, b] = kind === "down" ? [392, 294] : kind === "up" ? [294, 440] : [330, 330];
+      tone(a, 0, 0.3, "sine", 0.08, b === a ? undefined : b);
+    }
+    if (kind !== "hold") vibrate(15);
+  },
 };
 
 export function stopSpeech() {

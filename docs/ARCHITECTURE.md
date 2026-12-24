@@ -59,6 +59,7 @@ position_ms = clock_offset_ms + (clock_running ? now() - clock_anchor_at : 0)
 | `0010_roster_names_only.sql` | `session_roster()` returns names and avatar colours only, not classmates' effort, XP or power-ups |
 | `0011_supabase_advisors.sql` | fixes from Supabase's advisors: signed-out callers can run only `peek_session()`, trigger functions aren't callable, fixed `search_path` everywhere, RLS policies evaluate `auth.uid()` once per query, indexes on foreign keys |
 | `0012_class_chat.sql` | class chat and quick reactions: `session_messages` (no direct client access), `send_chat()` checks membership, chat on/muted, 140 characters and a per-person rate limit; `list_chat()`; coach-only `set_chat_enabled()` / `set_chat_muted()`; messages are deleted when the class ends |
+| `0013_beat_tempo.sql` | beat game: `workout_steps.tempo` (whole seconds down · pause · up, checked), `save_workout()` and `build_timeline()` carry it into the frozen timeline |
 | `../seed.sql` | **generated** from `src/lib/seed.ts` (`npm run seed:gen`) |
 
 `supabase/test/run.sh` (`npm run db:test`) applies a small Supabase stub, all migrations, the seed, and `10_scenarios.sql` to a throwaway local Postgres. It asserts partial XP, idempotent completion, RLS denials, rep-sanity flagging, host skip and pause, and that account deletion removes leaderboard rows.
@@ -118,4 +119,8 @@ All copy lives in `src/i18n/en.ts`. `ar.ts` is type-checked against it, so a mis
 ## Level map (added after the design round)
 
 `src/lib/levels.ts` turns a session's timeline into levels (one per block) and scores each with the same `isCredited` rule the XP uses. `src/components/levels/` draws the map, the live map sheet and the chest. The class screen computes levels on every tick from the server clock; the summary gets them in `RunResult.levels`, which both backends build from the timeline plus your skip and finish events (members can already read those, so there's no new migration). See D-80 to D-84.
+
+## Beat game (D-85 to D-88)
+
+An exercise can carry a tempo (`src/lib/tempo.ts`), e.g. squat 3·2·1. When the current step has one, the class screen shows `BeatGame` instead of the countdown ring: three lanes (down · pause · up), soft see-through notes as long as each move, a stick figure that follows the beat (squat and push-up; a breathing circle for anything else) and a rep count. Everything is computed from the server clock on every animation frame, so all phones show the same beat; XP is unchanged.
 

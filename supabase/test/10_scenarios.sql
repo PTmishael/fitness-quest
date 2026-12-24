@@ -483,3 +483,31 @@ do $$ begin
   raise exception 'session_messages should not be readable';
 exception when insufficient_privilege then null; end $$;
 reset role;
+
+-- ── Beat game tempo (0013): saved, checked, frozen into the timeline ──
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-00000000e002', false);
+set role authenticated;
+do $$ declare wid uuid; sid uuid; tl jsonb; bad boolean := false; begin
+  insert into workouts (owner_id, title) values ('00000000-0000-4000-8000-00000000e002', 'Tempo') returning id into wid;
+  perform save_workout(wid, '{"title":"Tempo","blocks":[{"id":"66666666-6666-4666-8666-666666666666","kind":"main","title":"T","rounds":1,"restBetweenStepsSeconds":10,"steps":[{"id":"77777777-7777-4777-8777-777777777777","name":"Squats","type":"time","durationSeconds":36,"intensity":"medium","tempo":{"down":3,"hold":2,"up":1}},{"id":"88888888-8888-4888-8888-888888888888","name":"Plank","type":"hold","durationSeconds":30,"intensity":"medium","tempo":null}]}]}');
+  assert (select tempo from workout_steps where id = '77777777-7777-4777-8777-777777777777') = '{"down":3,"hold":2,"up":1}'::jsonb, 'tempo saved';
+  assert (select tempo is null from workout_steps where id = '88888888-8888-4888-8888-888888888888'), 'null tempo stays SQL null';
+  update workouts set status = 'published' where id = wid;
+  sid := open_session(wid, 'class');
+  select timeline into tl from sessions where id = sid;
+  assert tl -> 0 -> 'tempo' = '{"down":3,"hold":2,"up":1}'::jsonb, 'timeline carries the tempo';
+  assert tl -> 1 ->> 'type' = 'rest' and jsonb_typeof(tl -> 1 -> 'tempo') = 'null', 'rests have no tempo';
+  begin
+    update workout_steps set tempo = '{"down":0,"hold":2,"up":1}' where id = '77777777-7777-4777-8777-777777777777';
+  exception when check_violation then bad := true; end;
+  assert bad, 'down must be at least 1 s'; bad := false;
+  begin
+    update workout_steps set tempo = '{"down":3,"hold":2,"up":1,"x":1}' where id = '77777777-7777-4777-8777-777777777777';
+  exception when check_violation then bad := true; end;
+  assert bad, 'no extra keys'; bad := false;
+  begin
+    update workout_steps set tempo = '{"down":2.5,"hold":2,"up":1}' where id = '77777777-7777-4777-8777-777777777777';
+  exception when check_violation then bad := true; end;
+  assert bad, 'whole seconds only';
+end $$;
+reset role;

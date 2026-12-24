@@ -1,3 +1,4 @@
+import { cleanTempo } from "./tempo";
 import type { BlockKind, Intensity, StepType, Workout, WorkoutBlock, WorkoutStep } from "./types";
 
 /**
@@ -77,6 +78,7 @@ export function sanitizeWorkout(raw: unknown, fresh: () => string): Pick<Workout
           equipment: (Array.isArray(s.equipment) ? s.equipment : [])
             .filter((e): e is string => typeof e === "string" && !!e.trim()).slice(0, 8).map((e) => e.trim().slice(0, 30)),
           gameRule: optStr(s.gameRule, LIMITS.text),
+          tempo: type === "rest" ? null : cleanTempo(s.tempo),
         };
       }),
     };

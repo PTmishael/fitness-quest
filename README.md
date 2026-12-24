@@ -22,7 +22,7 @@ Open http://localhost:3000. Without Supabase environment variables the app start
 Step-by-step guide: [`docs/SUPABASE.md`](docs/SUPABASE.md). In short:
 
 1. Create a project. In **Authentication**, turn on **Allow anonymous sign-ins** (for guests) and, for a prototype, turn off **Confirm email**.
-2. Run `supabase/migrations/0001…0012` in order (SQL Editor or `supabase db push`), then `supabase/seed.sql` for the demo data.
+2. Run `supabase/migrations/0001…0013` in order (SQL Editor or `supabase db push`), then `supabase/seed.sql` for the demo data.
 3. Create `.env.local` with `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (the anon/publishable key, never the service-role key), and restart `npm run dev`.
 
 ## Scripts

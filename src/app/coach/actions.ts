@@ -29,7 +29,7 @@ export async function createWorkoutAction(kind: "template" | "blank") {
             steps: [{
               id: uuid(), name: t.builder.newStep, mediaUrl: null, emoji: "💪", type: "time" as const, durationSeconds: 40,
               targetReps: null, intensity: "medium" as const, isHighImpact: false, coachingCue: "", safetyNote: "",
-              lowImpactAlternative: null, equipment: [], gameRule: null,
+              lowImpactAlternative: null, equipment: [], gameRule: null, tempo: null,
             }],
           }],
         };

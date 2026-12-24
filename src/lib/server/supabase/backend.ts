@@ -6,6 +6,7 @@ import type { Backend, HostView, ProfilePatch } from "../backend";
 import type { PlayerView, PowerUp, PowerUpResult, Profile, RunResult, SessionMode, SessionState, SessionStatus, TimelineItem, Workout, WorkoutBlock } from "@/lib/types";
 import type { ClassReportData } from "@/lib/report";
 import { levelStates } from "@/lib/levels";
+import { cleanTempo } from "@/lib/tempo";
 import { normalizeChat, type ChatMessage, type ChatView, type SendChatError } from "@/lib/chat";
 import { topWithPinned, type BoardRow, type BoardView, type FriendsView, type HistoryItem, type WeeklyChallenge, type AddFriendResult } from "@/lib/leaderboard";
 
@@ -64,7 +65,7 @@ const toWorkout = (r: Row): Workout => ({
           targetReps: (s.target_reps as number) ?? null, intensity: s.intensity as never,
           isHighImpact: !!s.is_high_impact, coachingCue: s.coaching_cue as string, safetyNote: s.safety_note as string,
           lowImpactAlternative: (s.low_impact_alternative as string) ?? null, equipment: (s.equipment as string[]) ?? [],
-          gameRule: (s.game_rule as string) ?? null,
+          gameRule: (s.game_rule as string) ?? null, tempo: cleanTempo(s.tempo),
         })),
     })),
 });
