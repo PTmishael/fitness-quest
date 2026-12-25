@@ -18,7 +18,7 @@ export function stepFromLibrary(x: LibraryExercise, id: string, kind?: BlockKind
     type: stretch ? "hold" : "time", durationSeconds: stretch ? 45 : 40, targetReps: null,
     intensity: LEVEL_INTENSITY[x.l], isHighImpact: x.c === "plyometrics",
     coachingCue: cueFrom(x), safetyNote: "", lowImpactAlternative: null,
-    equipment: x.e ? [x.e] : [], gameRule: null, tempo: defaultTempoFor(x.n, kind, stretch ? "hold" : "time"),
+    equipment: x.e ? [x.e] : [], gameRule: null, tempo: defaultTempoFor(x.n, kind, stretch ? "hold" : "time"), side: null,
   };
 }
 

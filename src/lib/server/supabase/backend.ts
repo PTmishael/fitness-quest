@@ -65,7 +65,7 @@ const toWorkout = (r: Row): Workout => ({
           targetReps: (s.target_reps as number) ?? null, intensity: s.intensity as never,
           isHighImpact: !!s.is_high_impact, coachingCue: s.coaching_cue as string, safetyNote: s.safety_note as string,
           lowImpactAlternative: (s.low_impact_alternative as string) ?? null, equipment: (s.equipment as string[]) ?? [],
-          gameRule: (s.game_rule as string) ?? null, tempo: cleanTempo(s.tempo),
+          gameRule: (s.game_rule as string) ?? null, tempo: cleanTempo(s.tempo), side: s.side === "left" || s.side === "right" ? s.side : null,
         })),
     })),
 });

@@ -29,7 +29,7 @@ export function buildTimeline(w: Pick<Workout, "blocks">): TimelineItem[] {
           emoji: st.emoji, mediaUrl: st.mediaUrl, type: st.type, durationS: st.durationSeconds,
           targetReps: st.targetReps, intensity: st.intensity, highImpact: st.isHighImpact,
           cue: st.coachingCue, safety: st.safetyNote, alt: st.lowImpactAlternative,
-          equipment: st.equipment, gameRule: st.gameRule, tempo: st.tempo, startMs: start,
+          equipment: st.equipment, gameRule: st.gameRule, tempo: st.tempo, side: st.side ?? null, startMs: start,
         });
         start += st.durationSeconds * 1000;
         const lastOfBlock = round === b.rounds && k === b.steps.length - 1;
@@ -39,7 +39,7 @@ export function buildTimeline(w: Pick<Workout, "blocks">): TimelineItem[] {
             framing: b.gameFraming, round, rounds: b.rounds, stepId: null, name: "Rest",
             emoji: null, mediaUrl: null, type: "rest", durationS: b.restBetweenStepsSeconds,
             targetReps: null, intensity: "easy", highImpact: false, cue: "", safety: "",
-            alt: null, equipment: [], gameRule: null, tempo: null, startMs: start, autoRest: true,
+            alt: null, equipment: [], gameRule: null, tempo: null, side: null, startMs: start, autoRest: true,
           });
           start += b.restBetweenStepsSeconds * 1000;
         }

@@ -28,6 +28,8 @@ export interface Profile {
   readinessConfirmedAt: string | null;
 }
 
+export type Side = "left" | "right";
+
 export interface WorkoutStep {
   id: string;
   name: string;
@@ -45,6 +47,8 @@ export interface WorkoutStep {
   gameRule: string | null;
   /** Beat game tempo (D-85): seconds down · pause · up. */
   tempo: Tempo | null;
+  /** One-sided moves like a reverse lunge (D-101): which leg; null = both / alternate. */
+  side: Side | null;
 }
 
 export interface WorkoutBlock {
@@ -94,6 +98,7 @@ export interface TimelineItem {
   gameRule: string | null;
   /** Missing in timelines frozen before the beat game existed. */
   tempo?: Tempo | null;
+  side?: Side | null;
   startMs: number;
   autoRest?: boolean;
 }

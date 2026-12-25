@@ -153,12 +153,18 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
   await m.locator('li', { hasText: 'Quick test' }).first().getByRole('button', { name: 'Open class' }).click();
   await m.waitForURL('**/coach/class/**');
   await m.getByRole('button', { name: 'Start class' }).click();
+  // On a phone the sound buttons live in the "Today's workout" panel (D-103).
+  if (!(await m.getByRole('button', { name: /Beeps: on/ }).isVisible())) await m.getByRole('button', { name: /Today's workout/ }).click();
   await m.getByRole('button', { name: /Beeps: on/ }).click();
+  if (await m.getByRole('dialog', { name: "Today's workout" }).count()) await m.keyboard.press('Escape');
   await m.reload();
-  await m.getByRole('button', { name: /Beeps: off/ }).waitFor();
+  await m.getByRole('button', { name: /Today's workout/ }).click();
+  await m.getByRole('dialog', { name: "Today's workout" }).getByRole('button', { name: /Beeps: off/ }).waitFor();
+  await m.keyboard.press('Escape');
   log('beep mute persisted across reload');
   // A reload forgets the earlier tap: voice waits for one, and the player says so.
-  await m.getByRole('button', { name: /Tap to turn on sound/ }).click();
+  // Opening the panel above was already a tap, which turns sound on; tap the prompt only if it is still there.
+  if (await m.getByRole('button', { name: /Tap to turn on sound/ }).count()) await m.getByRole('button', { name: /Tap to turn on sound/ }).click();
   assert(await m.getByRole('button', { name: /Tap to turn on sound/ }).count() === 0, 'sound prompt gone after a tap');
   log('after reload the player asks for a tap before speaking; one tap turns sound on');
   await m.evaluate(() => { window.__cues = []; });
@@ -173,7 +179,8 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
   const p1 = await timer(m); await m.waitForTimeout(1500); const p2 = await timer(m);
   assert(p1 === p2, 'paused clock frozen'); log('pause freezes the clock at', p1);
   await m.getByRole('button', { name: 'Resume' }).click();
-  await m.getByRole('button', { name: 'TV mode' }).click();
+  await m.getByRole('button', { name: /Today's workout/ }).click();
+  await m.getByRole('dialog', { name: "Today's workout" }).getByRole('button', { name: 'TV mode' }).click();
   await m.waitForURL(/mode=tv/);
   log('TV mode via button → URL', new URL(m.url()).search, '| overflow', await overflow(m));
   const tvCtx = await b.newContext({ viewport: { width: 1920, height: 1080 }, storageState: await ctx2.storageState() });

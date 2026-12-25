@@ -66,17 +66,17 @@ async function joinAs(browser, code, name) {
 
   const lanes = A.getByRole('img', { name: '3 seconds down, 2 pause, 1 up' });
   await lanes.waitFor({ timeout: 5000 });
-  await A.getByText('Down', { exact: true }).waitFor();
+  await A.locator('p[aria-live=polite]', { hasText: /^Down$/ }).waitFor();
   log('athlete: three lanes (down · pause · up) and "Down" at the start');
   if (process.env.SHOTS_DIR) await A.screenshot({ path: process.env.SHOTS_DIR + 'beat-phone.png' });
   const gap = await A.evaluate(() => document.querySelector('footer').getBoundingClientRect().top - document.querySelector('main svg[viewBox="0 0 300 190"]').getBoundingClientRect().bottom);
   assert(gap >= 0, 'figure must sit above the bottom buttons, gap ' + gap);
   log('figure sits fully above the bottom buttons at 375×812 (gap', Math.round(gap), 'px)');
   await A.screenshot({ path: (process.env.SHOTS_DIR || '/tmp/') + 'beat-down.png' });
-  await A.getByText('Pause', { exact: true }).waitFor({ timeout: 5000 });
+  await A.locator('p[aria-live=polite]', { hasText: /^Pause$/ }).waitFor({ timeout: 5000 });
   log('"Pause" after 3 s');
   await A.screenshot({ path: (process.env.SHOTS_DIR || '/tmp/') + 'beat-hold.png' });
-  await A.getByText('Up', { exact: true }).waitFor({ timeout: 4000 });
+  await A.locator('p[aria-live=polite]', { hasText: /^Up$/ }).waitFor({ timeout: 4000 });
   log('"Up" after 5 s');
   await A.getByLabel('1 of 4 reps').waitFor({ timeout: 4000 });
   log('rep counter reaches 1 / 4 after one 6 s cycle');

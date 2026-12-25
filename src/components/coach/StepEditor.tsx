@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Intensity, StepType, WorkoutStep } from "@/lib/types";
 import { LIMITS, type IssueCode } from "@/lib/validate";
-import { TEMPO_PRESETS, tempoFromKey, tempoKey } from "@/lib/tempo";
+import { moveFor, TEMPO_PRESETS, tempoFromKey, tempoKey } from "@/lib/tempo";
 import { useI18n } from "../I18nProvider";
 import { IconButton, Segmented, Stepper, TextField } from "./controls";
 import { ExerciseMedia } from "../ExerciseMedia";
@@ -81,8 +81,23 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
                 options={[{ value: "off", label: t.beat.off },
                   ...[...TEMPO_PRESETS, ...(step.tempo && !TEMPO_PRESETS.some((p) => tempoKey(p) === tempoKey(step.tempo)) ? [step.tempo] : [])]
                     .map((p) => ({ value: tempoKey(p), label: `${d(String(p.down))}·${d(String(p.hold))}·${d(String(p.up))}` }))]}
-                onChange={(v) => onChange({ tempo: tempoFromKey(v) })} />
+                onChange={(v) => {
+                  const next = tempoFromKey(v);
+                  // Keep the coach's pause between reps when switching pattern.
+                  onChange({ tempo: next && step.tempo?.rest ? { ...next, rest: step.tempo.rest } : next });
+                }} />
               <p className="mt-1 text-sm text-muted">{t.beat.builderHint}</p>
+            </div>
+          )}
+          {step.type !== "rest" && step.tempo && (
+            <Stepper label={t.beat.restLabel} value={step.tempo.rest ?? 0} min={0} max={10}
+              onChange={(v) => onChange({ tempo: { down: step.tempo!.down, hold: step.tempo!.hold, up: step.tempo!.up, ...(v > 0 ? { rest: v } : {}) } })} />
+          )}
+          {step.type !== "rest" && (moveFor(step.name) === "lunge" || step.side) && (
+            <div className="sm:col-span-2">
+              <Segmented<string> label={t.beat.sideLabel} value={step.side ?? "both"}
+                options={[{ value: "both", label: t.beat.sideBoth }, { value: "left", label: t.beat.side.left }, { value: "right", label: t.beat.side.right }]}
+                onChange={(v) => onChange({ side: v === "left" || v === "right" ? v : null })} />
             </div>
           )}
           {step.type !== "rest" && (

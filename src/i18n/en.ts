@@ -7,6 +7,7 @@
 const en = {
   meta: {
     appName: "Fitness Quest",
+    brandLogo: "Mishael Personal Trainer",
     tagline: "Guided, game-like workouts. Progress at your pace.",
   },
   common: {
@@ -277,6 +278,12 @@ const en = {
     backToClass: "Back to class",
     endNow: "End now",
     thisBlock: "This block",
+    today: "Today's workout",
+    setsTime: (n: string, s: string) => `${n} × ${s} s`,
+    setsReps: (n: string, r: string) => `${n} × ${r} reps`,
+    pauseMine: "Pause",
+    resumeMine: "Resume",
+    myPaused: "You're paused. The class keeps going; tap Resume to jump back in.",
     nextTag: "Next",
     doneTag: "Done",
     skipBlock: "Skip block",
@@ -529,9 +536,13 @@ const en = {
     charsLeft: (n: string) => `${n} characters left`,
   },
   beat: {
-    phase: { down: "Down", hold: "Pause", up: "Up" },
+    phase: { down: "Down", hold: "Pause", up: "Up", reset: "Stand tall" },
+    side: { left: "Left leg", right: "Right leg" },
+    sideLabel: "Leg",
+    sideBoth: "Both",
+    restLabel: "Pause between reps (s)",
     breathe: "Breathe",
-    tempo: (d: string, h: string, u: string) => `${d} seconds down, ${h} pause, ${u} up`,
+    tempo: (d: string, h: string, u: string, r: string) => `${d} seconds down, ${h} pause, ${u} up${r ? `, ${r} between reps` : ""}`,
     reps: (a: string, b: string) => `${a} of ${b} reps`,
     builderLabel: "Beat game",
     builderHint: "Seconds down · pause · up",

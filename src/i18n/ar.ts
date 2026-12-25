@@ -4,6 +4,7 @@ import type { Dict } from "./en";
 const ar: Dict = {
   meta: {
     appName: "فيتنس كويست",
+    brandLogo: "Mishael Personal Trainer",
     tagline: "تمارين موجَّهة بروح اللعب. تقدَّم بالسرعة التي تناسبك.",
   },
   common: {
@@ -274,6 +275,12 @@ const ar: Dict = {
     backToClass: "العودة للحصة",
     endNow: "إنهاء الآن",
     thisBlock: "هذا القسم",
+    today: "تمرين اليوم",
+    setsTime: (n: string, s: string) => `${n} × ${s} ث`,
+    setsReps: (n: string, r: string) => `${n} × ${r} تكرار`,
+    pauseMine: "إيقاف",
+    resumeMine: "متابعة",
+    myPaused: "أنت متوقف. الحصة مستمرة؛ اضغط متابعة للعودة.",
     nextTag: "التالي",
     doneTag: "تم",
     skipBlock: "تخطّي القسم",
@@ -526,9 +533,13 @@ const ar: Dict = {
     charsLeft: (n: string) => `متبقٍ ${n} حرفًا`,
   },
   beat: {
-    phase: { down: "للأسفل", hold: "ثبات", up: "للأعلى" },
+    phase: { down: "للأسفل", hold: "ثبات", up: "للأعلى", reset: "قف مستقيمًا" },
+    side: { left: "الرجل اليسرى", right: "الرجل اليمنى" },
+    sideLabel: "الرجل",
+    sideBoth: "كلتاهما",
+    restLabel: "راحة بين التكرارات (ث)",
     breathe: "تنفّس",
-    tempo: (d, h, u) => `${d} ثوانٍ للأسفل، ${h} ثبات، ${u} للأعلى`,
+    tempo: (d, h, u, r) => `${d} ثوانٍ للأسفل، ${h} ثبات، ${u} للأعلى${r ? `، ${r} بين التكرارات` : ""}`,
     reps: (a, b) => `${a} من ${b} تكرارات`,
     builderLabel: "لعبة الإيقاع",
     builderHint: "ثوانٍ للأسفل · ثبات · للأعلى",

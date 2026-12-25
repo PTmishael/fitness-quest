@@ -76,31 +76,24 @@ async function joinAs(browser, code, name) {
   await A.getByRole('timer').first().waitFor();
   const segs = await A.locator('[role=progressbar][aria-label="Class progress"] > div').count();
   assert(segs === 3, 'progress bar has one segment per level, got ' + segs);
-  // Map sheet: level 1 is now playing.
-  // Short blocks: the power-up offer is up (it hides the map row) — choose "Not now" first.
-  await A.getByRole('button', { name: 'Not now' }).click();
-  await A.getByRole('button', { name: /Level 1 of 3 · Warm/ }).click();
-  const sheet = A.getByRole('dialog', { name: "Today's run" });
+  // No power-up offer and no level toasts any more (D-104): the screen stays on the exercise.
+  await A.waitForTimeout(1500);
+  assert(await A.getByRole('button', { name: 'Not now' }).count() === 0, 'no power-up offer');
+  // "Today's workout" panel: every exercise with sets × time/reps (D-103).
+  await A.getByRole('button', { name: /Today's workout/ }).click();
+  const sheet = A.getByRole('dialog', { name: "Today's workout" });
   await sheet.waitFor();
-  await sheet.getByText('Now playing').waitFor();
-  assert(await overflow(A) === 0, 'map sheet fits 375 px');
+  assert(await sheet.locator('[aria-current=step]').count() === 1, 'current exercise marked');
+  assert(await overflow(A) === 0, 'panel fits 375 px');
   await A.screenshot({ path: (process.env.SHOTS_DIR || '/tmp/') + 'levels-sheet.png' });
-  await sheet.getByRole('button', { name: 'Close level map' }).click();
+  await A.mouse.click(180, 40); // tap outside closes it
   await sheet.waitFor({ state: 'hidden' });
-  log('map button opens the live map (level 1 "Now playing"), closes in one tap; bar has 3 segments');
-
-  // Level 1 ends at 6 s → "Level cleared!" with 3 stars.
-  // Level 2 is only 8 s, so its power-up offer is up at once too: "Not now" again (real levels last minutes).
-  await A.getByRole('heading', { name: /Power-up for the next block · Finale/ }).waitFor({ timeout: 12000 });
-  await A.getByRole('button', { name: 'Not now' }).click();
-  await A.getByText('Level cleared!').waitFor({ timeout: 3000 });
-  await A.getByRole('img', { name: '3 of 3 stars' }).first().waitFor();
-  await A.getByText('Next level: Arena').waitFor();
-  log('"Level cleared!" ★★★ toast with "Next level: Arena" after level 1');
+  log("Today's workout panel opens from the bottom bar, marks the current exercise, closes on a tap outside");
+  await A.waitForTimeout(9000);
+  assert(await A.getByText('Level cleared!').count() === 0, 'no level toast');
 
   // Wait into level 3 (after 14 s), play a few seconds, end early.
-  await A.getByText('Next level: Finale').waitFor({ timeout: 15000 });
-  await A.waitForTimeout(2500);
+  await A.waitForTimeout(8000);
   await A.getByRole('button', { name: 'End session' }).click(); await A.getByRole('button', { name: 'Yes, end' }).click();
   await A.waitForURL('**/summary');
   const map = A.getByRole('list', { name: "Today's run" });

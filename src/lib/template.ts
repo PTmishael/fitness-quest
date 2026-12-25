@@ -13,7 +13,7 @@ type T = [en: string, ar: string];
 interface StepSeed {
   n: T; e: string; /** Free Exercise DB id → photos (exerciseLibrary.ts) */ lib?: string; t?: StepType; d: number; reps?: number; i: Intensity;
   cue: T; safety?: T; alt?: T; eq?: string[]; rule?: T;
-  /** Beat game tempo: seconds down, pause, up (D-85). */ tp?: [number, number, number];
+  /** Beat game tempo: seconds down, pause, up (D-85). */ tp?: [number, number, number, number?];
 }
 interface BlockSeed { kind: BlockKind; title: T; framing: T; rounds: number; rest: number; steps: StepSeed[] }
 
@@ -39,9 +39,9 @@ export const TEMPLATE: BlockSeed[] = [
     kind: "skill", title: ["Training montage", "مونتاج التدريب"], rounds: 1, rest: 30,
     framing: ["Slow-motion cues — own the form", "إرشادات بالحركة البطيئة — أتقن الأداء"],
     steps: [
-      { n: ["Squat pattern", "نمط القرفصاء"], e: "🏋️", lib: "Bodyweight_Squat", t: "reps", reps: 12, tp: [3, 2, 1], d: 75, i: "medium", cue: ["3 s down, chest proud", "3 ثوانٍ للأسفل، الصدر مرفوع"], safety: ["Knees track over toes", "الركبتان باتجاه أصابع القدم"] },
+      { n: ["Squat pattern", "نمط القرفصاء"], e: "🏋️", lib: "Bodyweight_Squat", t: "reps", reps: 12, tp: [3, 2, 1, 2], d: 75, i: "medium", cue: ["3 s down, chest proud", "3 ثوانٍ للأسفل، الصدر مرفوع"], safety: ["Knees track over toes", "الركبتان باتجاه أصابع القدم"] },
       { n: ["Hip hinge", "مفصلة الورك"], e: "📐", d: 75, i: "medium", cue: ["Push hips back, flat back", "ادفع الورك للخلف، ظهر مستقيم"] },
-      { n: ["Push-up", "الضغط"], e: "💪", lib: "Pushups", t: "reps", reps: 10, tp: [2, 1, 1], d: 75, i: "medium", cue: ["Body in one line", "الجسم في خط واحد"], alt: ["Incline push-up on a bench or wall", "ضغط مائل على مقعد أو جدار"] },
+      { n: ["Push-up", "الضغط"], e: "💪", lib: "Pushups", t: "reps", reps: 10, tp: [2, 1, 1, 2], d: 75, i: "medium", cue: ["Body in one line", "الجسم في خط واحد"], alt: ["Incline push-up on a bench or wall", "ضغط مائل على مقعد أو جدار"] },
       { n: ["Reverse lunge", "الطعنة الخلفية"], e: "↩️", d: 75, i: "medium", cue: ["Step back, tall torso", "خطوة للخلف، جذع منتصب"] },
       { n: ["Dead bug", "تمرين الحشرة"], e: "🐞", lib: "Dead_Bug", d: 75, i: "easy", cue: ["Low back stays down", "أسفل الظهر ملامس للأرض"] },
       { n: ["Plank hold", "ثبات البلانك"], e: "🧱", lib: "Plank", t: "hold", d: 75, i: "medium", cue: ["Squeeze glutes, breathe", "شدّ الأرداف، تنفّس"], alt: ["Plank on knees", "بلانك على الركبتين"] },
@@ -51,7 +51,7 @@ export const TEMPLATE: BlockSeed[] = [
     kind: "main", title: ["Arena I · Legs", "الحلبة ١ · الأرجل"], rounds: 2, rest: 10,
     framing: ["Timed rounds — every rep scores", "جولات مؤقتة — كل تكرار يُحتسب"],
     steps: [
-      { n: ["Goblet squat", "قرفصاء الكأس"], e: "🏆", lib: "Goblet_Squat", tp: [3, 2, 1], d: 45, i: "medium", cue: ["Weight in heels", "الوزن على الكعبين"], eq: ["dumbbell"] },
+      { n: ["Goblet squat", "قرفصاء الكأس"], e: "🏆", lib: "Goblet_Squat", tp: [3, 2, 1, 2], d: 45, i: "medium", cue: ["Weight in heels", "الوزن على الكعبين"], eq: ["dumbbell"] },
       { n: ["Alternating lunges", "طعنات متبادلة"], e: "🦿", lib: "Bodyweight_Walking_Lunge", d: 40, i: "medium", cue: ["Front knee stays stacked", "الركبة الأمامية فوق الكاحل"] },
       { n: ["Squat jumps", "قفز القرفصاء"], e: "🚀", lib: "Freehand_Jump_Squat", d: 45, i: "hard", cue: ["Land soft and quiet", "اهبط بنعومة وهدوء"], alt: ["Tempo squats, rise to toes", "قرفصاء بطيئة مع الارتفاع على الأصابع"], rule: ["Power-up: match the coach's pace for bonus", "قوة إضافية: جارِ إيقاع المدرب"] },
       { n: ["Glute bridge", "جسر الأرداف"], e: "🌉", lib: "Butt_Lift_Bridge", d: 35, i: "medium", cue: ["Squeeze at the top", "اضغط في الأعلى"] },
@@ -61,7 +61,7 @@ export const TEMPLATE: BlockSeed[] = [
     kind: "main", title: ["Arena II · Push & core", "الحلبة ٢ · الدفع والجذع"], rounds: 2, rest: 10,
     framing: ["Hold the line — score the rounds", "حافظ على الخط — اكسب الجولات"],
     steps: [
-      { n: ["Push-ups", "تمارين الضغط"], e: "💥", lib: "Pushups", t: "reps", reps: 12, tp: [2, 0, 1], d: 45, i: "medium", cue: ["Elbows at 45°", "المرفقان بزاوية 45°"], alt: ["Incline or knee push-ups", "ضغط مائل أو على الركبتين"] },
+      { n: ["Push-ups", "تمارين الضغط"], e: "💥", lib: "Pushups", t: "reps", reps: 12, tp: [2, 0, 1, 2], d: 45, i: "medium", cue: ["Elbows at 45°", "المرفقان بزاوية 45°"], alt: ["Incline or knee push-ups", "ضغط مائل أو على الركبتين"] },
       { n: ["Mountain climbers", "متسلق الجبال"], e: "⛰️", lib: "Mountain_Climbers", d: 40, i: "hard", cue: ["Hips level, drive knees", "الورك مستوٍ، ادفع الركبتين"], alt: ["Slow step-in climbers", "متسلق بطيء بخطوات"] },
       { n: ["Plank shoulder taps", "لمس الكتف في البلانك"], e: "👋", d: 45, i: "medium", cue: ["Wide feet, no rocking", "قدمان متباعدتان، دون تمايل"] },
       { n: ["Burpees", "البيربي"], e: "🔥", t: "reps", reps: 8, d: 35, i: "hard", cue: ["Chest down, explode up", "الصدر للأسفل ثم انطلق"], alt: ["Step-back burpee, no jump", "بيربي بخطوات دون قفز"] },
@@ -120,7 +120,8 @@ export function instantiateTemplate(
       durationSeconds: s.d, targetReps: s.reps ?? null, intensity: s.i,
       isHighImpact: isHighImpact(s), coachingCue: s.cue[L], safetyNote: (s.safety ?? none)[L],
       lowImpactAlternative: s.alt ? s.alt[L] : null, equipment: s.eq ?? [], gameRule: s.rule ? s.rule[L] : null,
-      tempo: s.tp ? { down: s.tp[0], hold: s.tp[1], up: s.tp[2] } : defaultTempoFor(s.n[0], b.kind, s.t ?? "time"),
+      tempo: s.tp ? { down: s.tp[0], hold: s.tp[1], up: s.tp[2], ...(s.tp[3] ? { rest: s.tp[3] } : {}) } : defaultTempoFor(s.n[0], b.kind, s.t ?? "time"),
+      side: null,
     })),
   }));
   return {

@@ -11,7 +11,7 @@ import { useI18n } from "../I18nProvider";
  * `variant="tv"` shows only the floating reactions: on the TV (a display), and
  * while the power-up card needs the room on a phone.
  */
-export function ClassChat({ sessionId, variant = "bar" }: { sessionId: string; variant?: "bar" | "tv" }) {
+export function ClassChat({ sessionId, variant = "bar", middle }: { sessionId: string; variant?: "bar" | "tv"; middle?: React.ReactNode }) {
   const { t, d } = useI18n();
   const chat = useChat(sessionId, true);
   const [open, setOpenState] = useState(false);
@@ -61,6 +61,7 @@ export function ClassChat({ sessionId, variant = "bar" }: { sessionId: string; v
             {r}
           </button>
         ))}
+        {middle}
         <button type="button" onClick={() => setOpen(true)} aria-label={t.chat.open}
           className="relative ms-auto inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-2xl">
           <span aria-hidden>💬</span>

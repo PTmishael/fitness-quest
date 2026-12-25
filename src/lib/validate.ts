@@ -79,6 +79,7 @@ export function sanitizeWorkout(raw: unknown, fresh: () => string): Pick<Workout
             .filter((e): e is string => typeof e === "string" && !!e.trim()).slice(0, 8).map((e) => e.trim().slice(0, 30)),
           gameRule: optStr(s.gameRule, LIMITS.text),
           tempo: type === "rest" ? null : cleanTempo(s.tempo),
+          side: type !== "rest" && (s.side === "left" || s.side === "right") ? s.side : null,
         };
       }),
     };

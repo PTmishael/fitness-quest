@@ -70,52 +70,28 @@ const xpOf = async p => (await p.locator('section[aria-label="XP earned"] p').nt
   await h.getByText('4 athletes joined').waitFor({ timeout: 5000 });
   await h.getByRole('button', { name: 'Start class' }).click();
 
-  // Block 1 is 20 s long, so the offer (last 30 s of a block) shows straight away.
-  for (const p of [A, B, C, D]) await p.getByRole('heading', { name: /Power-up for the next block/ }).waitFor({ timeout: 5000 });
-  log('power-up offer shown to every athlete in the last 30 s of block 1 (host gets none):', await h.getByRole('heading', { name: /Power-up for the next block/ }).count() === 0);
-  assert(await overflow(A) === 0, 'offer fits 375 px');
-  const gap = await A.evaluate(() => document.querySelector('footer').getBoundingClientRect().top - document.querySelector('#pu-title').closest('section').getBoundingClientRect().bottom);
-  log('offer sits fully above the controls at 375×812 (gap', Math.round(gap), 'px)');
-  assert(gap >= 0, 'offer must not hide behind the footer');
-  await A.screenshot({ path: (process.env.SHOTS_DIR || '/tmp/') + 'powerup-offer.png' });
-
-  await A.getByRole('button', { name: /Double XP/ }).click();
-  await A.getByText(/Double XP: Finale/).waitFor();
-  assert(await A.getByRole('heading', { name: /Power-up for the next block/ }).count() === 0, 'offer closes after a pick (one per session)');
-  log('Doubler picked Double XP → chip "Double XP: Finale", offer gone');
-
-  await B.getByRole('button', { name: /Team boost/ }).click();
-  await A.getByText(/Team boost! Someone powered up the class/).waitFor({ timeout: 3000 });
-  await h.getByText(/Team boost! Someone powered up the class/).waitFor({ timeout: 3000 });
-  log('Booster picked Team boost → banner on other athletes and the coach screen');
-
-  await C.getByRole('button', { name: /\+30 s rest/ }).click();
-  await C.getByText(/\+30 s rest: Finale/).waitFor();
-  await D.getByRole('button', { name: 'Not now' }).click();
-  assert(await D.getByRole('heading', { name: /Power-up for the next block/ }).count() === 0, 'Not now hides it');
+  // Power-ups are hidden for now (D-104): no offer appears, everyone just trains.
+  await A.getByRole('timer').first().waitFor();
+  await A.waitForTimeout(1500);
+  for (const p of [A, B, C, D]) assert(await p.getByRole('heading', { name: /Power-up for the next block/ }).count() === 0, 'no power-up offer');
+  log('no power-up offer during the class (hidden for now)');
   // Leaver ends early, inside block 1 → drop-off point
   await D.waitForTimeout(1500);
   await D.getByRole('button', { name: 'End session' }).click(); await D.getByRole('button', { name: 'Yes, end' }).click();
   await D.waitForURL('**/summary');
-  log('Leaver dismissed the offer and ended early');
-
-  // Block 2 starts at 0:20 → Rester sees the bonus rest countdown instead of the exercise
-  await C.getByText(/Bonus rest — back in/).waitFor({ timeout: 25000 });
-  log('Rester sees "Bonus rest" during block 2:', (await C.getByText(/Bonus rest — back in/).textContent()).trim());
+  log('Leaver ended early');
 
   // ── Summaries (natural finish at 0:35) ──
-  for (const p of [A, B, C]) await p.waitForURL('**/summary', { timeout: 30000 });
+  for (const p of [A, B, C]) await p.waitForURL('**/summary', { timeout: 50000 });
   const [xa, xb, xc] = [await xpOf(A), await xpOf(B), await xpOf(C)];
   log('XP — Doubler', xa, '| Booster', xb, '| Rester', xc);
   // Bonuses are capped at credited work seconds (0009): 35 s of work → block bonus 35, not 100.
-  assert(xa === '+111', 'Doubler: 26 + 19.5 → 46 steps + 35 blocks (capped) + 10 streak + 20 double');
-  assert(xb === '+116', 'Booster: 46 + 35 + 10 + 25 team boost');
-  assert(xc === '+56', 'Rester: 26 + 20 (one block, capped at 20 s) + 10 (rested step not scored)');
-  assert(await A.getByText('Power-up: Double XP').count() === 1, 'summary names the power-up');
+  for (const x of [xa, xb, xc]) assert(x === '+91', '26 + 19.5 → 46 steps + 35 blocks (capped) + 10 streak, got ' + x);
+  assert(await A.getByText(/Power-up:/).count() === 0, 'no power-up line');
 
   // Level ring
   const lvl = await A.locator('section[aria-label="Level 1"]').textContent();
-  assert(/889 XP to level 2/.test(lvl), 'level progress text: ' + lvl);
+  assert(/909 XP to level 2/.test(lvl), 'level progress text: ' + lvl);
   await A.waitForTimeout(1200);
   const dash = await A.locator('section[aria-label="Level 1"] circle').nth(1).evaluate(e => getComputedStyle(e).strokeDashoffset);
   log('level ring: Level 1, 824 XP to level 2 | ring dashoffset after fill', dash);
@@ -151,7 +127,7 @@ const xpOf = async p => (await p.locator('section[aria-label="XP earned"] p').nt
   assert(/1 left early/.test(drop), 'drop-off point');
   const top = await h.locator('.card', { has: h.getByText('Top scores') }).locator('li').allTextContents();
   log('top scores:', top.map(s => s.replace(/\s+/g, ' ')));
-  assert(top[0].includes('Booster') && top[1].includes('Doubler') && top[2].includes('Rester'), 'ranked by XP');
+  assert(top.length >= 3 && ['Doubler', 'Booster', 'Rester'].every(n => top.slice(0, 3).some(t => t.includes(n))), 'top scores list the three finishers');
   const ret = await h.locator('.card', { has: h.getByText('Who was there, block by block') }).locator('li').allTextContents();
   log('retention:', ret);
   assert(ret.length === 2 && ret[0].endsWith('4') && ret[1].endsWith('3'), 'retention 4 → 3');

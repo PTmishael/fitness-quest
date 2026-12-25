@@ -62,7 +62,7 @@ export function BlockSeries({ entries, title, onOpenMap, variant }: { entries: E
           {entries.map((e) => (
             <li key={e.item.index} data-focus={e.item.index === nowKey ? "1" : undefined} aria-current={e.state === "now" ? "step" : undefined}
               className={`flex min-h-12 shrink-0 items-center gap-1.5 rounded-2xl border-2 px-3 text-sm font-bold ${e.state === "now" ? "border-accent bg-accent/15" : e.state === "next" ? "border-line bg-surface" : "border-transparent bg-surface"} ${e.state === "done" ? "opacity-50" : ""}`}>
-              {e.state === "done" ? <span aria-hidden>✓</span> : e.item.emoji && <span aria-hidden>{e.item.emoji}</span>}
+              {e.state === "done" && <span aria-hidden>✓</span>}
               <span className="whitespace-nowrap">{e.item.name}</span>
               {e.state === "next" && <span className="rounded-full bg-accent px-2 text-xs text-canvas">{t.player.nextTag}</span>}
             </li>
@@ -81,7 +81,7 @@ export function BlockSeries({ entries, title, onOpenMap, variant }: { entries: E
           <li key={e.item.index} aria-current={e.state === "now" ? "step" : undefined}
             className={`flex min-h-14 items-center gap-3 rounded-2xl border-2 p-2 ${e.state === "now" ? "border-accent bg-accent/15" : "border-transparent bg-surface"} ${e.state === "done" ? "opacity-50" : ""}`}>
             {e.item.mediaUrl ? <ExerciseMedia url={e.item.mediaUrl} name={e.item.name} size="thumb" />
-              : <span aria-hidden className="flex h-12 w-16 shrink-0 items-center justify-center text-2xl">{e.item.emoji ?? "•"}</span>}
+              : <span aria-hidden className="flex h-12 w-16 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">•</span>}
             <span className="min-w-0 grow">
               <span className="block font-bold leading-tight break-words">{e.item.name}</span>
               {tag(e) && <span className={`text-sm font-bold ${e.state === "next" ? "text-accent" : "text-muted"}`}>{e.state === "done" ? "✓ " : ""}{tag(e)}</span>}

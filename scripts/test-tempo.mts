@@ -42,7 +42,7 @@ assert.equal(moveFor("Push-ups"), "pushup"); assert.equal(moveFor("تمارين 
 assert.equal(moveFor("Kettlebell swings"), "hinge"); assert.equal(moveFor("Jump lunges"), "jump"); assert.equal(moveFor("Reverse lunge"), "lunge");
 assert.equal(moveFor("Something new"), "press");
 assert.equal(defaultTempoFor("Goblet squat", "warmup"), null); assert.equal(defaultTempoFor("Squat hold", "main", "hold"), null);
-assert.deepEqual(defaultTempoFor("Bodyweight Squat"), squat);
+assert.deepEqual(defaultTempoFor("Bodyweight Squat"), { ...squat, rest: 2 });
 
 // validation keeps a tempo, drops it on rests and junk
 const w = sanitizeWorkout({ title: "T", blocks: [{ kind: "main", title: "B", steps: [
@@ -68,3 +68,21 @@ for (const loc of ["en", "ar"] as const) {
   en.blocks.forEach((b, bi) => b.steps.forEach((s, si) => { if (s.tempo) assert.equal(moveFor(ar.blocks[bi].steps[si].name), moveFor(s.name), s.name); }));
 }
 console.log("tempo: all checks passed");
+
+// D-99: main lifts pause 2 s standing tall between reps; the last rep has no pause after it.
+{
+  const sq = defaultTempoFor("Goblet squat", "main", "time")!;
+  assert.deepEqual(sq, { down: 3, hold: 2, up: 1, rest: 2 });
+  assert.equal(defaultTempoFor("Burpees", "finisher", "time")!.rest, undefined);
+  assert.equal(moveFor("Plank shoulder taps"), "taps");
+  assert.equal(moveFor("Burpees"), "burpee");
+  // 6 s rep + 2 s pause = 8 s cycle; 30 s fits 4 reps (4×8 − 2 = 30).
+  assert.equal(repsIn(sq, 30), 4);
+  assert.equal(beatAt(sq, 30, 6500).phase, "reset");
+  assert.equal(beatAt(sq, 30, 6500).done, 1);
+  assert.equal(beatAt(sq, 30, 8100).phase, "down");
+  assert.equal(beatAt(sq, 30, 30000).finished, true);
+  assert.equal(cleanTempo({ down: 3, hold: 2, up: 1, rest: 0 })!.rest, undefined);
+  assert.equal(cleanTempo({ down: 3, hold: 2, up: 1, rest: 11 }), null);
+  console.log("tempo: lift pause between reps ok");
+}

@@ -57,6 +57,7 @@ Pick **one** of these.
    12. `supabase/migrations/0012_class_chat.sql`
    13. `supabase/migrations/0013_beat_tempo.sql`
    14. `supabase/migrations/0014_two_reactions.sql`
+   15. `supabase/migrations/0015_rep_pause_side.sql`
 
    On GitHub, open each file and use the **Copy raw file** button.
 

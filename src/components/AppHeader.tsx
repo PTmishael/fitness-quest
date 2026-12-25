@@ -4,6 +4,7 @@ import { getT } from "@/lib/server/i18n";
 import type { Profile } from "@/lib/types";
 import { Avatar } from "./Avatar";
 import { LanguageToggle } from "./LanguageToggle";
+import { BrandLogo } from "./BrandLogo";
 
 export async function AppHeader({ me }: { me: Profile | null }) {
   const t = await getT();
@@ -34,6 +35,7 @@ export async function AppHeader({ me }: { me: Profile | null }) {
             <Avatar name={me.displayName} hue={me.avatarHue} size={40} />
           </Link>
         )}
+        <BrandLogo alt={t.meta.brandLogo} />
       </nav>
     </header>
   );

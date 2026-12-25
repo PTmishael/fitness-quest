@@ -4,7 +4,11 @@ import { moveFor, type Move } from "@/lib/tempo";
 
 type Pt = [number, number];
 type Pose = Record<string, Pt>;
-interface Def { up: Pose; down: Pose; bones: [string, string][]; head: number; ground?: boolean }
+interface Def {
+  up: Pose; down: Pose; bones: [string, string][]; head: number;
+  /** Several-step moves (burpee): poses for going down, and for coming back up. */
+  downFrames?: Pose[]; upFrames?: Pose[];
+}
 
 /**
  * Side-view stick figures for the beat game (D-95). Each move has two poses:
@@ -12,6 +16,14 @@ interface Def { up: Pose; down: Pose; bones: [string, string][]; head: number; g
  * them by the beat's depth; feet (or hands) that stay planted share a point.
  * viewBox 0 0 300 190, floor at y = 180.
  */
+/** Burpee: stand → hands to the floor → legs back to a plank → feet in → jump. */
+const BURPEE: Record<"stand" | "crouch" | "plank" | "jump", Pose> = {
+  stand: { head: [158, 24], sh: [158, 50], hand: [164, 104], hip: [160, 104], knee: [161, 142], ankle: [160, 180], toe: [184, 180] },
+  crouch: { head: [204, 112], sh: [188, 128], hand: [200, 180], hip: [140, 136], knee: [176, 140], ankle: [160, 180], toe: [184, 180] },
+  plank: { head: [244, 92], sh: [222, 106], hand: [222, 180], hip: [132, 140], knee: [86, 159], ankle: [40, 178], toe: [52, 182] },
+  jump: { head: [158, 30], sh: [158, 56], hand: [168, 8], hip: [160, 104], knee: [162, 138], ankle: [160, 168], toe: [180, 170] },
+};
+
 const DEFS: Record<Move, Def> = {
   squat: {
     up: { head: [158, 24], sh: [158, 50], hip: [160, 104], knee: [161, 142], ankle: [160, 180], toe: [184, 180], hand: [166, 104] },
@@ -44,9 +56,21 @@ const DEFS: Record<Move, Def> = {
     bones: [["sh", "hand"], ["sh", "hip"], ["hip", "knee"], ["knee", "ankle"]], head: 13,
   },
   deadbug: {
-    up: { head: [60, 160], sh: [86, 164], hip: [146, 166], hand: [92, 104], knee: [150, 116], ankle: [196, 116] },
-    down: { head: [60, 160], sh: [86, 164], hip: [146, 166], hand: [36, 150], knee: [196, 152], ankle: [244, 160] },
-    bones: [["sh", "hip"], ["sh", "hand"], ["hip", "knee"], ["knee", "ankle"]], head: 13,
+    up: { head: [60, 160], sh: [86, 164], hip: [146, 166], hand: [92, 104], knee: [150, 116], ankle: [196, 116], hand2: [88, 104], knee2: [146, 116], ankle2: [192, 116] },
+    down: { head: [60, 160], sh: [86, 164], hip: [146, 166], hand: [36, 150], knee: [196, 152], ankle: [244, 160], hand2: [88, 104], knee2: [146, 116], ankle2: [192, 116] },
+    bones: [["sh", "hip"], ["sh", "hand2"], ["hip", "knee2"], ["knee2", "ankle2"], ["sh", "hand"], ["hip", "knee"], ["knee", "ankle"]], head: 13,
+  },
+  taps: {
+    // Plank stays still; one hand lifts to the opposite shoulder and back.
+    up: { head: [244, 92], sh: [222, 106], hand: [222, 180], elbow2: [222, 143], hand2: [222, 180], hip: [132, 140], foot: [40, 178] },
+    down: { head: [244, 92], sh: [222, 106], hand: [222, 180], elbow2: [250, 140], hand2: [226, 110], hip: [132, 140], foot: [40, 178] },
+    bones: [["foot", "hip"], ["hip", "sh"], ["sh", "hand"], ["sh", "elbow2"], ["elbow2", "hand2"]], head: 13,
+  },
+  burpee: {
+    up: BURPEE.stand, down: BURPEE.plank,
+    downFrames: [BURPEE.stand, BURPEE.crouch, BURPEE.plank],
+    upFrames: [BURPEE.plank, BURPEE.crouch, BURPEE.jump],
+    bones: [["sh", "hip"], ["hip", "knee"], ["knee", "ankle"], ["ankle", "toe"], ["sh", "hand"]], head: 13,
   },
   jump: {
     up: { head: [158, 34], sh: [158, 58], hip: [160, 106], knee: [162, 140], ankle: [160, 170], toe: [180, 172], hand: [170, 12] },
@@ -62,10 +86,24 @@ const DEFS: Record<Move, Def> = {
 
 const mix = (a: Pt, b: Pt, k: number): Pt => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
 
-export function Figure({ name, depth, color, className = "h-28 w-full sm:h-40" }: { name: string; depth: number; color: string; className?: string }) {
+/** A point along several poses: k = 0 → first pose, 1 → last. */
+function along(frames: Pose[], k: number): Pose {
+  const x = Math.min(1, Math.max(0, k)) * (frames.length - 1);
+  const i = Math.min(frames.length - 2, Math.floor(x));
+  const a = frames[i], b = frames[i + 1];
+  return Object.fromEntries(Object.keys(a).map((key) => [key, mix(a[key], b[key], x - i)]));
+}
+
+export function Figure({ name, depth, rising = false, color, className = "h-28 w-full sm:h-40" }: {
+  name: string; depth: number; color: string; className?: string;
+  /** Coming back up (the "up" phase): multi-step moves follow their up path. */
+  rising?: boolean;
+}) {
   const move = moveFor(name);
   const def = DEFS[move];
-  const P: Pose = Object.fromEntries(Object.keys(def.up).map((k) => [k, mix(def.up[k], def.down[k], depth)]));
+  const P: Pose = def.downFrames && def.upFrames
+    ? (rising ? along(def.upFrames, 1 - depth) : along(def.downFrames, depth))
+    : Object.fromEntries(Object.keys(def.up).map((k) => [k, mix(def.up[k], def.down[k], depth)]));
   const h = P.head;
   const d = def.bones.map(([a, b]) => `M${P[a][0].toFixed(1)} ${P[a][1].toFixed(1)} L${P[b][0].toFixed(1)} ${P[b][1].toFixed(1)}`).join(" ");
   return (

@@ -53,14 +53,13 @@ export function PlayerFrame({ item, next, remainingMs, signal, compact = false, 
         {item.rounds > 1 && <span>· {t.sim.round(d(String(item.round)), d(String(item.rounds)))}</span>}
       </p>
       <h2 className={`font-extrabold leading-tight ${compact ? "text-3xl" : "text-4xl sm:text-6xl"}`}>
-        {item.emoji && <span aria-hidden className="me-2">{item.emoji}</span>}
         {item.type === "rest" ? t.sim.rest : item.name}
       </h2>
-      {hasMedia && mediaItem && <ExerciseMedia url={mediaItem.mediaUrl} name={mediaItem.name} size={compact ? "sm" : hideTimer ? "lg" : item.type === "rest" ? "sm" : "md"} />}
+      {hasMedia && mediaItem && <ExerciseMedia url={mediaItem.mediaUrl} name={mediaItem.name} size={compact || item.type === "rest" ? "sm" : hideTimer ? "lg" : "md"} />}
       {hideTimer && item.type === "reps" && item.targetReps && <p className="rounded-full bg-surface px-4 py-1.5 font-bold">{t.sim.target(d(String(item.targetReps)))}</p>}
       {hideTimer && item.type === "hold" && <p className="rounded-full bg-surface px-4 py-1.5 font-bold">{t.sim.hold}</p>}
 
-      {!hideTimer && <div className={`relative ${compact ? "size-56" : hasMedia ? "size-56 sm:size-72" : "size-64 sm:size-80"}`}>
+      {(!hideTimer || item.type === "rest") && <div className={`relative ${compact ? "size-56" : hideTimer ? "size-60 sm:size-80" : hasMedia ? "size-56 sm:size-72" : "size-64 sm:size-80"}`}>
         <svg viewBox="0 0 200 200" className="size-full -rotate-90" aria-hidden>
           <circle cx="100" cy="100" r={R} fill="none" stroke="var(--color-surface-2)" strokeWidth="14" />
           <circle

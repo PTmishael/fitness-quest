@@ -22,16 +22,19 @@ import { ExerciseMedia, preloadMedia } from "../ExerciseMedia";
 import { ClassChat } from "./ClassChat";
 import { CueToggles } from "./CueToggles";
 import { RepButton } from "./RepButton";
-import { POWER_ICON, PowerUpOffer } from "./PowerUpOffer";
-import { LevelStrip, Stars } from "../levels/LevelMap";
+import { PowerUpOffer } from "./PowerUpOffer";
 import { LevelMapSheet } from "../levels/LevelMapSheet";
 import { BeatGame, PHASE_COLOR } from "./BeatGame";
 import { beatAt } from "@/lib/tempo";
 import { BlockSeries, blockSeries, CornerTimer } from "./BlockSeries";
+import { TodayWorkout } from "./TodayWorkout";
+import { BrandLogo } from "../BrandLogo";
+import { LevelStrip } from "../levels/LevelMap";
 
 const TICK_MS = 100;
 /** How long the coach has to change their mind after ending a class (D-98). */
 const UNDO_MS = 10_000;
+const POWER_UPS_ON = false;
 /** Short messages float near the top, over the exercise, so they never push it under the buttons. */
 const TOAST = "pointer-events-none fixed inset-x-4 top-32 z-30 mx-auto max-w-md rounded-2xl px-4 py-2 shadow-lg [animation:fq-rise_240ms_ease-out]";
 
@@ -72,12 +75,18 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
 
   const live = state.status === "live" || state.status === "paused";
   const [endAsk, setEndAsk] = useState(false);
+  const [todayOpen, setTodayOpen] = useState(false);
+  // Athletes can't stop the shared class clock, so "Pause" pauses them: quiet cues, a resume card (D-105).
+  const [myPause, setMyPause] = useState(false);
+  const myPauseRef = useRef(false);
+  myPauseRef.current = myPause;
   const [undo, setUndo] = useState<{ at: number; resume: boolean } | null>(null);
   const [, setNowTick] = useState(0);
   useWakeLock(live && !ending);
   const lang = locale === "ar" ? "ar-SA" : "en-US";
 
   const fire = useCallback((c: Cue) => {
+    if (myPauseRef.current) return;
     if (c.kind === "beep") cues.beep(c.final);
     else if (c.kind === "chime") cues.chime();
     else if (c.kind === "low") cues.low();
@@ -207,7 +216,8 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
 
   // Power-ups (§5): offered in the last 30 s of a block, one per session, athletes only.
   const offerBlock = role === "athlete" && state.status === "live" && !power && !ending && !view.finished ? offerFor(tl, pos) : null;
-  const showOffer = offerBlock !== null && dismissedOffer !== offerBlock;
+  // Power-ups are hidden for now (D-104): the offer confused people. The server rules stay.
+  const showOffer = POWER_UPS_ON && offerBlock !== null && dismissedOffer !== offerBlock;
   const powerBlockTitle = (b: number) => tl.find((x) => x.blockIndex === b)?.blockTitle ?? "";
   const bonusStart = power?.power === "extra_rest" ? blockStartMs(tl, power.block) : null;
   const bonusLeftMs = bonusStart !== null && pos >= bonusStart && pos < bonusStart + EXTRA_REST_MS ? bonusStart + EXTRA_REST_MS - pos : 0;
@@ -283,7 +293,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
   };
   const endButton = (
     <button type="button" onClick={() => setEndAsk(true)} disabled={ending || !!undo} aria-haspopup="dialog"
-      className="btn min-h-16 grow border-2 border-rest bg-rest/15 text-lg text-ink sm:grow-0 sm:px-10">
+      className="btn w-full border-2 border-rest bg-rest/15 text-ink md:w-auto md:px-10">
       {ending ? t.player.saving : endLabel}
     </button>
   );
@@ -342,9 +352,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
 
   // ─────────────── Standard layout (D-96): the exercise fills the screen ───────────────
   const series = item ? blockSeries(tl, idx) : [];
-  const seriesTitle = item
-    ? `${curLevel >= 0 ? `${t.levels.levelOf(d(String(curLevel + 1)), d(String(levels.length)))} · ` : ""}${item.blockTitle}${item.rounds > 1 ? ` · ${t.sim.round(d(String(item.round)), d(String(item.rounds)))}` : ""}`
-    : "";
+  const seriesTitle = item ? `${item.blockTitle}${item.rounds > 1 ? ` · ${t.sim.round(d(String(item.round)), d(String(item.rounds)))}` : ""}` : "";
   const playing = state.status !== "lobby" && !(state.status === "ended" && role === "host");
   const undoLeft = undo ? Math.max(0, Math.ceil((undo.at - Date.now()) / 1000)) : 0;
 
@@ -358,13 +366,14 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
           <p className="text-sm text-muted">
             {state.joinCode && <><bdi>{t.player.code(d(state.joinCode))}</bdi> · </>}{t.player.athletes(state.participants)}
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
             <CueToggles />
             <button type="button" onClick={toggleTv} aria-label={t.player.tvMode} title={t.player.tvMode}
               className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xl"><span aria-hidden>📺</span></button>
           </div>
         </div>
-        {playing && item && <CornerTimer remainingMs={remaining} durationMs={item.durationS * 1000} signal={signal} />}
+        <BrandLogo light alt={t.meta.brandLogo} className="ms-auto h-10 w-auto opacity-80 md:h-12" />
+        {playing && item && item.type !== "rest" && <CornerTimer remainingMs={remaining} durationMs={item.durationS * 1000} signal={signal} />}
       </header>
       <div role="progressbar" aria-label={t.player.classProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}
         className="mt-2 flex h-2 w-full gap-1 px-4">
@@ -379,13 +388,10 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
       <div className="flex w-full grow gap-6 px-4 py-4">
         {playing && series.length > 0 && (
           <aside className="hidden w-64 shrink-0 md:block lg:w-72">
-            <BlockSeries variant="side" entries={series} title={seriesTitle} onOpenMap={() => setMapOpen(true)} />
+            <BlockSeries variant="side" entries={series} title={seriesTitle} onOpenMap={() => setTodayOpen(true)} />
           </aside>
         )}
         <main className="flex min-w-0 grow flex-col items-center justify-center gap-4">
-          {playing && series.length > 0 && !showOffer && (
-            <div className="w-full md:hidden"><BlockSeries variant="strip" entries={series} title={seriesTitle} onOpenMap={() => setMapOpen(true)} /></div>
-          )}
           {state.status === "lobby" ? (
             <div className="flex flex-col items-center gap-5 text-center">
               <h1 className="text-3xl font-extrabold">{view.workoutTitle}</h1>
@@ -415,23 +421,10 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
                 <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); setSoundReady(true); cues.chime(); }}>{t.player.tapForSound}</button>
               )}
               {lateNote && <p role="status" className={`${TOAST} bg-surface-2 text-cool`}>{t.player.lateJoin}</p>}
-              {boostBanner && <p role="status" className={`${TOAST} bg-surface-2 font-bold text-accent`}>{t.player.boostBanner}</p>}
-              {clearedToast && !showOffer && (
-                <p role="status" className={`${TOAST} flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-surface-2 text-center`}>
-                  <b className="text-accent">{clearedToast.stars === 3 ? t.levels.levelCleared : t.levels.levelDone}</b>
-                  <Stars n={clearedToast.stars} />
-                  {clearedToast.next && <span className="text-sm text-muted">{t.levels.nextLevel(clearedToast.next)}</span>}
-                </p>
-              )}
               {puMissed && <p role="status" className={`${TOAST} bg-surface-2 text-sm text-muted`}>{t.power.failed}</p>}
-              {power && role === "athlete" && (
-                <p className="rounded-full bg-surface-2 px-4 py-1.5 text-sm font-bold">
-                  <span aria-hidden>{POWER_ICON[power.power]} </span>{t.power.active(t.power[power.power], powerBlockTitle(power.block))}
-                </p>
-              )}
               {item && item.type !== "rest" && item.tempo ? (
                 <BeatGame
-                  item={item} tempo={item.tempo} positionAt={positionAt} running={state.status === "live" && state.running}
+                  item={item} tempo={item.tempo} positionAt={positionAt} running={state.status === "live" && state.running && !myPause}
                   remainingMs={remaining} signal={signal} compact={showOffer} hideTimer
                   altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
                   dimmed={mineSkipped} note={frameNote}
@@ -456,25 +449,57 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
         </main>
       </div>
 
-      {/* Controls, always one tap away. End asks once; tap anywhere else to keep going (D-98). */}
+      {/* Controls, always one tap away (D-105): reactions, today's plan and chat; then Pause · Next · End. */}
       {!(state.status === "ended" && role === "host") && (
-        <footer className="sticky bottom-0 flex w-full flex-wrap items-center gap-2 bg-canvas/95 px-4 py-3 backdrop-blur">
-          {chatOn && <ClassChat sessionId={state.id} variant={showOffer ? "tv" : "bar"} />}
-          {role === "host" && live && (
-            <>
-              {state.status === "live"
-                ? <button type="button" className="btn btn-secondary" disabled={busy || !!undo} onClick={() => void host("pause")}>{t.player.pause}</button>
-                : <button type="button" className="btn btn-primary" disabled={busy || !!undo} onClick={() => void host("resume")}>{t.player.resume}</button>}
-              <button type="button" className="btn btn-secondary" disabled={busy || !!undo} onClick={() => void host("skip_step")}>
-                {t.player.skipStep} <span aria-hidden className="rtl:rotate-180">→</span>
+        <footer className="sticky bottom-0 flex w-full flex-col gap-2 bg-canvas/95 px-4 py-3 backdrop-blur md:flex-row md:flex-wrap md:items-center">
+          {(() => {
+            const todayBtn = playing && tl.length > 0 ? (
+              <button type="button" onClick={() => setTodayOpen(true)} aria-haspopup="dialog"
+                className="btn btn-secondary min-w-0 grow !px-3 text-base md:grow-0">
+                <span className="truncate">{t.player.today}</span> <span aria-hidden className="text-muted">▴</span>
               </button>
-            </>
+            ) : null;
+            return chatOn
+              ? <ClassChat sessionId={state.id} variant={showOffer ? "tv" : "bar"} middle={todayBtn} />
+              : todayBtn && <div className="flex w-full md:w-auto">{todayBtn}</div>;
+          })()}
+          {(role === "athlete" || live) && (
+            <div className="grid w-full grid-cols-3 gap-2 md:ms-auto md:flex md:w-auto">
+              {role === "host" ? (
+                live && <>
+                  {state.status === "live"
+                    ? <button type="button" className="btn btn-secondary" disabled={busy || !!undo} onClick={() => void host("pause")}>{t.player.pause}</button>
+                    : <button type="button" className="btn btn-primary" disabled={busy || !!undo} onClick={() => void host("resume")}>{t.player.resume}</button>}
+                  <button type="button" className="btn btn-secondary" disabled={busy || !!undo} onClick={() => void host("skip_step")}>
+                    {t.player.skipStep} <span aria-hidden className="rtl:rotate-180">→</span>
+                  </button>
+                </>
+              ) : (
+                live && <>
+                  {myPause
+                    ? <button type="button" className="btn btn-primary" onClick={() => setMyPause(false)}>{t.player.resumeMine}</button>
+                    : <button type="button" className="btn btn-secondary" onClick={() => { setMyPause(true); stopSpeech(); }}>{t.player.pauseMine}</button>}
+                  <button type="button" className="btn btn-secondary" onClick={skipMine} disabled={!item || item.type === "rest" || mineSkipped}>
+                    {t.player.skipStep} <span aria-hidden className="rtl:rotate-180">→</span>
+                  </button>
+                </>
+              )}
+              <div className={role === "athlete" && !live ? "col-span-3" : ""}>{endButton}</div>
+            </div>
           )}
-          {role === "athlete" && live && item && item.type !== "rest" && !mineSkipped && (
-            <button type="button" className="btn btn-secondary" onClick={skipMine}>{t.player.skipMine}</button>
-          )}
-          {(role === "athlete" || live) && <div className="ms-auto flex grow justify-end sm:grow-0">{endButton}</div>}
         </footer>
+      )}
+      {myPause && role === "athlete" && live && (
+        <div role="status" className="fixed inset-x-4 top-1/3 z-40 mx-auto flex max-w-sm flex-col items-center gap-3 rounded-3xl bg-surface-2 p-5 text-center shadow-2xl">
+          <p className="text-lg font-bold">{t.player.myPaused}</p>
+          <button type="button" className="btn btn-primary w-full" onClick={() => setMyPause(false)}>{t.player.resumeMine}</button>
+        </div>
+      )}
+      {todayOpen && (
+        <TodayWorkout tl={tl} currentStepId={(item?.type === "rest" ? next : item)?.stepId ?? null} onClose={() => setTodayOpen(false)}
+          extra={<div className="flex flex-wrap items-center gap-2 md:hidden"><CueToggles />
+            <button type="button" onClick={toggleTv} aria-label={t.player.tvMode} title={t.player.tvMode}
+              className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xl"><span aria-hidden>📺</span></button></div>} />
       )}
 
       {endAsk && (
