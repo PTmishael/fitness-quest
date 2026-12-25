@@ -272,7 +272,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
 
   const frameNote = state.status === "paused" ? (role === "host" ? t.player.paused : t.player.pausedByCoach)
     : bonusLeftMs > 0 ? t.player.bonusRest(d(String(Math.ceil(bonusLeftMs / 1000))))
-    : mineSkipped ? t.player.skippedMine : undefined;
+    : undefined;
 
   // Chat + reactions: class mode only, while the class hasn't ended (D-77).
   const chatOn = !!state.joinCode && state.status !== "ended";
@@ -451,12 +451,12 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
 
       {/* Controls, always one tap away (D-105): reactions, today's plan and chat; then Pause · Next · End. */}
       {!(state.status === "ended" && role === "host") && (
-        <footer className="sticky bottom-0 flex w-full flex-col gap-2 bg-canvas/95 px-4 py-3 backdrop-blur md:flex-row md:flex-wrap md:items-center">
+        <footer className="sticky bottom-0 z-30 flex w-full flex-col gap-2 bg-canvas/95 px-4 py-3 backdrop-blur md:flex-row md:flex-wrap md:items-center">
           {(() => {
             const todayBtn = playing && tl.length > 0 ? (
               <button type="button" onClick={() => setTodayOpen(true)} aria-haspopup="dialog"
-                className="btn btn-secondary min-w-0 grow !px-3 text-base md:grow-0">
-                <span className="truncate">{t.player.today}</span> <span aria-hidden className="text-muted">▴</span>
+                className="btn btn-secondary min-w-0 grow !gap-1 !px-2 !text-[15px] md:grow-0 md:!px-4">
+                <span className="truncate">{t.player.today}</span><span aria-hidden className="text-muted max-[389px]:hidden">▴</span>
               </button>
             ) : null;
             return chatOn
@@ -488,6 +488,14 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
             </div>
           )}
         </footer>
+      )}
+      {/* Skipped (D-108): the whole screen says so until the next exercise; the controls stay reachable. */}
+      {mineSkipped && role === "athlete" && live && item && (
+        <div role="status" className="fixed inset-0 z-20 flex flex-col items-center justify-center gap-4 bg-canvas px-6 text-center">
+          <p className="text-4xl font-extrabold leading-tight sm:text-6xl">{t.player.skippedTitle}</p>
+          <p className="text-2xl font-bold text-muted sm:text-3xl">{t.player.skippedBody}</p>
+          {next && <p className="mt-4 text-lg text-muted">{t.player.skippedNext(next.type === "rest" ? t.sim.rest : next.name, d(String(Math.ceil(remaining / 1000))))}</p>}
+        </div>
       )}
       {myPause && role === "athlete" && live && (
         <div role="status" className="fixed inset-x-4 top-1/3 z-40 mx-auto flex max-w-sm flex-col items-center gap-3 rounded-3xl bg-surface-2 p-5 text-center shadow-2xl">

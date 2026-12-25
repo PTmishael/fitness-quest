@@ -54,7 +54,7 @@ export function ClassChat({ sessionId, variant = "bar", middle }: { sessionId: s
   return (
     <>
       {floats}
-      <div className="flex w-full items-center gap-2 md:w-auto">
+      <div className="flex w-full items-center gap-1.5 md:w-auto md:gap-2">
         {REACTIONS.map((r) => (
           <button key={r} type="button" onClick={() => void react(r)} aria-label={t.chat.react(r)}
             className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-2xl active:scale-90 motion-safe:transition-transform">
