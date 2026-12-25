@@ -187,6 +187,14 @@ export function mockBackend(): Backend {
       w.updatedAt = new Date().toISOString();
     },
 
+    async deleteWorkout(id) {
+      await ownWorkout(id);
+      const d = db();
+      if ([...d.sessions.values()].some((s) => s.workoutId === id && s.status !== "ended")) return { ok: false, error: "open_class" };
+      d.workouts.delete(id);
+      return { ok: true };
+    },
+
     async openClass(workoutId) {
       const w = await ownWorkout(workoutId);
       if (w.status !== "published") throw new Error("workout must be published");

@@ -59,14 +59,14 @@ async function joinAs(browser, code, name) {
   log('44 s three-block class opened, code', code);
 
   const A = await joinAs(b, code, 'Mapper');
-  // Lobby: the map previews every level, all locked, first level named.
-  const lobbyMap = A.getByRole('list', { name: "Today's run" });
-  await lobbyMap.waitFor();
-  assert(await lobbyMap.locator('> li').count() === 3, 'three levels in the lobby map');
-  assert(await lobbyMap.getByText('Locked').count() === 3, 'all locked before the start');
-  await A.getByText('First level: Warm').waitFor();
+  // Lobby (D-111): a simple numbered list of the parts with their minutes.
+  const lobby = A.getByRole('region', { name: /Today's run/ });
+  await lobby.waitFor();
+  assert(await lobby.locator('ol > li').count() === 3, 'three parts in the lobby list');
+  assert(await lobby.locator('ol > li').first().getByText(/Warm/).count() === 1, 'first part named first');
+  assert(await lobby.locator('ol > li').first().getByText(/min$/).count() === 1, 'minutes shown');
   assert(await overflow(A) === 0, 'lobby fits 375 px');
-  log('lobby shows the level map: 3 levels, all locked, "First level: Warm"');
+  log('lobby shows a simple numbered list: 3 parts with minutes');
   await A.screenshot({ path: (process.env.SHOTS_DIR || '/tmp/') + 'levels-lobby.png', fullPage: true });
 
   await h.getByText('1 athlete joined').waitFor({ timeout: 5000 });

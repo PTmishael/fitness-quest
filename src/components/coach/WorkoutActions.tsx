@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { createWorkoutAction, duplicateWorkoutAction, openClassAction, setStatusAction } from "@/app/coach/actions";
+import { createWorkoutAction, deleteWorkoutAction, duplicateWorkoutAction, openClassAction, setStatusAction } from "@/app/coach/actions";
 import type { WorkoutStatus } from "@/lib/types";
 import { useI18n } from "../I18nProvider";
 
@@ -26,6 +26,12 @@ export function WorkoutActions({ id, status }: { id: string; status: WorkoutStat
   const b = t.builder;
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [askDelete, setAskDelete] = useState(false);
+  const del = () => start(async () => {
+    const r = await deleteWorkoutAction(id);
+    setAskDelete(false);
+    if (!r.ok) setError(r.error === "open_class" ? b.deleteOpenClass : t.common.tryAgain);
+  });
   const set = (s: WorkoutStatus) => start(async () => {
     const r = await setStatusAction(id, s);
     setError(r.ok ? null : r.issues?.length ? b.issuesTitle(r.issues.length) : t.common.tryAgain);
@@ -45,10 +51,16 @@ export function WorkoutActions({ id, status }: { id: string; status: WorkoutStat
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn btn-ghost !px-3 text-sm text-muted" disabled={pending} onClick={() => start(() => duplicateWorkoutAction(id))}>{b.duplicate}</button>
         {status === "published" && <button type="button" className="btn btn-ghost !px-3 text-sm text-muted" disabled={pending} onClick={() => set("draft")}>{b.unpublish}</button>}
-        {status !== "archived"
-          ? <button type="button" className="btn btn-ghost !px-3 text-sm text-muted" disabled={pending} onClick={() => set("archived")}>{b.archive}</button>
-          : <button type="button" className="btn btn-ghost !px-3 text-sm text-muted" disabled={pending} onClick={() => set("draft")}>{b.unarchive}</button>}
+        {status === "archived" && <button type="button" className="btn btn-ghost !px-3 text-sm text-muted" disabled={pending} onClick={() => set("draft")}>{b.unarchive}</button>}
+        {!askDelete && <button type="button" className="btn btn-ghost !px-3 text-sm text-rest" disabled={pending} onClick={() => setAskDelete(true)}>{b.delete}</button>}
       </div>
+      {askDelete && (
+        <div role="group" aria-label={b.deleteAsk} className="flex flex-wrap items-center gap-2 rounded-2xl bg-surface-2 p-3">
+          <p className="grow font-bold">{b.deleteAsk}</p>
+          <button type="button" className="btn btn-secondary bg-surface" disabled={pending} onClick={() => setAskDelete(false)}>{t.common.cancel}</button>
+          <button type="button" className="btn bg-rest text-white" disabled={pending} onClick={del}>{b.deleteYes}</button>
+        </div>
+      )}
       {error && <p role="alert" className="text-sm text-prepare">{error}</p>}
     </div>
   );

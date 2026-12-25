@@ -3,17 +3,24 @@
 import { useState } from "react";
 import type { Intensity, StepType, WorkoutStep } from "@/lib/types";
 import { LIMITS, type IssueCode } from "@/lib/validate";
-import { moveFor, TEMPO_PRESETS, tempoFromKey, tempoKey } from "@/lib/tempo";
+import { moveFor, repsDurationS, secsPerRep, TEMPO_PRESETS, tempoFromKey, tempoKey } from "@/lib/tempo";
 import { useI18n } from "../I18nProvider";
 import { IconButton, Segmented, Stepper, TextField } from "./controls";
 import { ExerciseMedia } from "../ExerciseMedia";
 
-export function StepEditor({ step, index, count, issues, disabled, onChange, onMove, onDuplicate, onRemove, onOpenLibrary }: {
+export function StepEditor({ step, index, count, issues, disabled, onChange: rawChange, onMove, onDuplicate, onRemove, onOpenLibrary }: {
   step: WorkoutStep; index: number; count: number; issues: IssueCode[]; disabled?: boolean;
   onChange: (patch: Partial<WorkoutStep>) => void; onMove: (delta: -1 | 1) => void; onDuplicate: () => void; onRemove: () => void;
   onOpenLibrary: () => void;
 }) {
   const [more, setMore] = useState(false);
+  // Reps set their own time (D-112): any change to reps, pace or name recomputes it.
+  const onChange = (patch: Partial<WorkoutStep>) => {
+    const next = { ...step, ...patch };
+    rawChange(next.type === "reps"
+      ? { ...patch, durationSeconds: repsDurationS(next.name, next.targetReps ?? 10, next.tempo) }
+      : patch);
+  };
   const { t, d } = useI18n();
   const b = t.builder;
   const [open, setOpen] = useState(issues.length > 0);
@@ -62,11 +69,21 @@ export function StepEditor({ step, index, count, issues, disabled, onChange, onM
               options={(["time", "reps", "hold", "rest"] as const).map((v) => ({ value: v, label: b.types[v] }))}
               onChange={(v) => onChange({ type: v, targetReps: v === "reps" ? step.targetReps ?? 10 : null, ...(v === "rest" ? { intensity: "easy", isHighImpact: false, tempo: null } : {}) })} />
           </div>
-          <Stepper label={b.duration} value={step.durationSeconds} min={LIMITS.duration[0]} max={LIMITS.duration[1]} step={5}
-            onChange={(v) => onChange({ durationSeconds: v })} />
-          {step.type === "reps" && (
-            <Stepper label={b.targetReps} value={step.targetReps ?? 10} min={LIMITS.reps[0]} max={LIMITS.reps[1]}
-              onChange={(v) => onChange({ targetReps: v })} />
+          {step.type === "reps" ? (
+            <>
+              <Stepper label={b.targetReps} value={step.targetReps ?? 10} min={LIMITS.reps[0]} max={LIMITS.reps[1]}
+                onChange={(v) => onChange({ targetReps: v })} />
+              <div>
+                <p className="label">{b.repsTime}</p>
+                <p className="flex min-h-14 items-center rounded-2xl bg-surface px-4 text-lg font-bold tabular-nums" aria-live="polite">
+                  {b.seconds(d(String(repsDurationS(step.name, step.targetReps ?? 10, step.tempo))))}
+                </p>
+                <p className="mt-1 text-sm text-muted">{b.repsTimeHint(d(String(step.targetReps ?? 10)), d(String(secsPerRep(step.name, step.tempo))))}</p>
+              </div>
+            </>
+          ) : (
+            <Stepper label={b.duration} value={step.durationSeconds} min={LIMITS.duration[0]} max={LIMITS.duration[1]} step={5}
+              onChange={(v) => onChange({ durationSeconds: v })} />
           )}
           {step.type !== "rest" && (
             <div className="sm:col-span-2">

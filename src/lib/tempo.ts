@@ -153,3 +153,21 @@ export function defaultTempoFor(name: string, kind?: BlockKind | null, type: Ste
   const [down, hold, up] = MOVE_TEMPO[move];
   return LIFTS.includes(move) ? { down, hold, up, rest: 2 } : { down, hold, up };
 }
+
+/**
+ * Time a set of reps takes (D-112): reps × (down + pause + up), plus the pause
+ * between reps (none after the last one). With the beat game off, the move's
+ * usual pace is used. Clamped to the builder's 5–900 s range.
+ */
+export function repsDurationS(name: string, reps: number, tempo: Tempo | null): number {
+  const t = tempo ?? defaultTempoFor(name, "main", "time") ?? { down: 1, hold: 0, up: 1 };
+  const n = Math.max(1, Math.round(reps));
+  const s = n * (t.down + t.hold + t.up) + (n - 1) * (t.rest ?? 0);
+  return Math.min(900, Math.max(5, s));
+}
+
+/** Seconds one rep takes at this pace, pause included (for the builder's explanation). */
+export function secsPerRep(name: string, tempo: Tempo | null): number {
+  const t = tempo ?? defaultTempoFor(name, "main", "time") ?? { down: 1, hold: 0, up: 1 };
+  return t.down + t.hold + t.up + (t.rest ?? 0);
+}

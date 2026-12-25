@@ -86,3 +86,15 @@ console.log("tempo: all checks passed");
   assert.equal(cleanTempo({ down: 3, hold: 2, up: 1, rest: 11 }), null);
   console.log("tempo: lift pause between reps ok");
 }
+
+// D-112: reps set their own time.
+{
+  const { repsDurationS } = await import("../src/lib/tempo");
+  assert.equal(repsDurationS("Goblet squat", 10, { down: 3, hold: 2, up: 1, rest: 2 }), 78); // 10×6 + 9×2
+  assert.equal(repsDurationS("Burpees", 8, null), 32);  // beat off → usual pace 2·0·2
+  assert.equal(repsDurationS("Open chest", 15, null), 60); // unknown move → 2·1·1
+  assert.equal(repsDurationS("Jumping jacks", 1, null), 5); // never under 5 s
+  const w = sanitizeWorkout({ title: "T", blocks: [{ kind: "main", title: "B", steps: [{ name: "Push-up", type: "reps", targetReps: 10, durationSeconds: 999, tempo: { down: 2, hold: 1, up: 1, rest: 2 } }] }] }, () => crypto.randomUUID());
+  assert.equal(w.blocks[0].steps[0].durationSeconds, 58, "typed duration ignored for reps");
+  console.log("tempo: reps set their own time ok");
+}

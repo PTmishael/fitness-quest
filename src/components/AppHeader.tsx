@@ -10,10 +10,10 @@ export async function AppHeader({ me }: { me: Profile | null }) {
   const t = await getT();
   return (
     <header className="mx-auto flex w-full max-w-5xl items-center gap-2 px-4 py-3 sm:gap-3">
-      <Link href="/" className="flex min-h-14 min-w-14 items-center gap-2 text-lg font-extrabold tracking-tight max-sm:justify-center">
-        <span aria-hidden className="inline-block size-7 shrink-0 rounded-lg bg-accent" />
-        {/* Phones show the mark only: the name doesn't fit beside the nav in Arabic at 375 px. */}
-        <span className="truncate text-base max-sm:sr-only sm:text-lg">{t.meta.appName}</span>
+      <Link href="/" aria-label={t.nav.home} className="flex min-h-14 min-w-14 items-center gap-2 text-lg font-extrabold tracking-tight max-sm:justify-center">
+        {/* Says "Home" so people know it's the way back (D-110). */}
+        <span className="inline-flex min-h-10 items-center rounded-full bg-accent px-3 text-sm font-bold text-accent-ink sm:text-base">{t.nav.home}</span>
+        <span className="truncate text-base max-sm:hidden sm:text-lg">{t.meta.appName}</span>
       </Link>
       {IS_DEMO && (
         <span title={t.common.demoModeHint} className="shrink-0 whitespace-nowrap rounded-full border border-prepare/60 px-2 py-1 text-xs font-bold text-prepare sm:px-3">

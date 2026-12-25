@@ -21,7 +21,7 @@ const log = (...a) => console.log('✔', ...a);
   await c.getByRole('button', { name: 'New from 50-min template' }).click();
   await c.waitForURL('**/coach/workouts/**');
   const builderUrl = c.url();
-  await c.getByText('On target').waitFor();
+  await c.getByText('On target', { exact: true }).waitFor();
   log('template → builder,', await c.locator('section[aria-label="Total"] p').first().textContent());
 
   // 2. Title edit + autosave
@@ -39,7 +39,7 @@ const log = (...a) => console.log('✔', ...a);
   log('drift:', await c.getByRole('status').filter({ hasText: 'target' }).first().textContent());
   await c.screenshot({ path: SHOTS + 'builder-drift.png' });
   await c.getByRole('button', { name: /Auto-balance rest to hit 50:00/ }).click();
-  await c.getByText('On target').waitFor();
+  await c.getByText('On target', { exact: true }).waitFor();
   log('auto-balance →', await c.locator('section[aria-label="Total"] p').first().textContent(), '|', await c.locator('section[aria-label="Total"] [role=status]').last().textContent());
 
   // 4. Publish blocked by a missing low-impact alternative
@@ -101,14 +101,20 @@ const log = (...a) => console.log('✔', ...a);
   await a.getByRole('timer').first().waitFor({ timeout: 6000 });
   log('host started → athlete player is live');
 
-  // 9. List actions: duplicate + archive
+  // 9. List actions: duplicate + delete
   await c.goto(BASE + '/coach');
   const card = c.locator('li', { hasText: 'Tuesday Quest' }).first();
   await card.getByRole('button', { name: 'Duplicate' }).click();
   await c.locator('li', { hasText: 'Tuesday Quest (copy)' }).waitFor();
-  await c.locator('li', { hasText: 'Tuesday Quest (copy)' }).getByRole('button', { name: 'Archive' }).click();
-  await c.locator('li', { hasText: 'Tuesday Quest (copy)' }).getByText('Archived').waitFor();
-  log('duplicate + archive');
+  // Delete (D-109): asks once; Cancel keeps it, Yes removes it.
+  const copy = c.locator('li', { hasText: 'Tuesday Quest (copy)' });
+  await copy.getByRole('button', { name: 'Delete' }).click();
+  await copy.getByRole('button', { name: 'Cancel' }).click();
+  if (await copy.count() !== 1) throw new Error('cancel keeps the workout');
+  await copy.getByRole('button', { name: 'Delete' }).click();
+  await copy.getByRole('button', { name: 'Yes, delete' }).click();
+  await copy.waitFor({ state: 'detached' });
+  log('duplicate + delete (cancel keeps it, yes removes it)');
 
   // 10. Blank workout + Arabic builder at 375
   const m = await (await b.newContext({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true, storageState: await ca.storageState() })).newPage();

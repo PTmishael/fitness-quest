@@ -54,6 +54,8 @@ export interface Backend {
   /** Atomic replace of title/target/blocks/steps. Returns updatedAt. */
   saveWorkout(id: string, body: WorkoutBody): Promise<string>;
   setWorkoutStatus(id: string, status: WorkoutStatus): Promise<void>;
+  /** Delete for good (D-109). Past classes keep their results; refused ("open_class") while a class with it is open. */
+  deleteWorkout(id: string): Promise<{ ok: true } | { ok: false; error: "open_class" }>;
 
   /** Opens a class on a published workout: 6-digit code + frozen timeline. */
   openClass(workoutId: string): Promise<string>;

@@ -1,4 +1,4 @@
-import { cleanTempo } from "./tempo";
+import { cleanTempo, repsDurationS } from "./tempo";
 import type { BlockKind, Intensity, StepType, Workout, WorkoutBlock, WorkoutStep } from "./types";
 
 /**
@@ -62,14 +62,18 @@ export function sanitizeWorkout(raw: unknown, fresh: () => string): Pick<Workout
         const s = (rs ?? {}) as Record<string, unknown>;
         const type = TYPES.includes(s.type as StepType) ? (s.type as StepType) : "time";
         const media = optStr(s.mediaUrl, 500);
+        const name = str(s.name, LIMITS.stepName);
+        const targetReps = type === "reps" && s.targetReps ? clamp(s.targetReps, LIMITS.reps, 10) : null;
+        const tempo = type === "rest" ? null : cleanTempo(s.tempo);
         return {
           id: id(s.id, fresh),
-          name: str(s.name, LIMITS.stepName),
+          name,
           mediaUrl: media && /^https:\/\//i.test(media) ? media : null,
           emoji: optStr(s.emoji, 16),
           type,
-          durationSeconds: clamp(s.durationSeconds, LIMITS.duration, 40),
-          targetReps: type === "reps" && s.targetReps ? clamp(s.targetReps, LIMITS.reps, 10) : null,
+          // Reps set their own time (D-112): never trust a typed duration for them.
+          durationSeconds: type === "reps" ? repsDurationS(name, targetReps ?? 10, tempo) : clamp(s.durationSeconds, LIMITS.duration, 40),
+          targetReps,
           intensity: INTENSITIES.includes(s.intensity as Intensity) ? (s.intensity as Intensity) : "medium",
           isHighImpact: s.isHighImpact === true,
           coachingCue: str(s.coachingCue, LIMITS.text),
@@ -78,7 +82,7 @@ export function sanitizeWorkout(raw: unknown, fresh: () => string): Pick<Workout
           equipment: (Array.isArray(s.equipment) ? s.equipment : [])
             .filter((e): e is string => typeof e === "string" && !!e.trim()).slice(0, 8).map((e) => e.trim().slice(0, 30)),
           gameRule: optStr(s.gameRule, LIMITS.text),
-          tempo: type === "rest" ? null : cleanTempo(s.tempo),
+          tempo,
           side: type !== "rest" && (s.side === "left" || s.side === "right") ? s.side : null,
         };
       }),

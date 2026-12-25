@@ -1,4 +1,4 @@
-import { defaultTempoFor } from "./tempo";
+import { defaultTempoFor, repsDurationS } from "./tempo";
 import { LEVEL_INTENSITY, libraryImage, type LibraryExercise } from "./exerciseLibrary";
 import type { BlockKind, WorkoutStep } from "./types";
 import { LIMITS } from "./validate";
@@ -24,9 +24,12 @@ export function stepFromLibrary(x: LibraryExercise, id: string, kind?: BlockKind
 
 /** Swap an existing step's exercise; keep the coach's timing, intensity and notes. */
 export function applyLibrary(s: WorkoutStep, x: LibraryExercise, kind?: BlockKind): WorkoutStep {
+  const name = x.n.slice(0, LIMITS.stepName);
+  const tempo = s.tempo ?? defaultTempoFor(x.n, kind, s.type);
   return {
-    ...s, name: x.n.slice(0, LIMITS.stepName), mediaUrl: libraryImage(x.id), emoji: null,
-    equipment: x.e ? [x.e] : [], coachingCue: s.coachingCue || cueFrom(x),
-    tempo: s.tempo ?? defaultTempoFor(x.n, kind, s.type),
+    ...s, name, mediaUrl: libraryImage(x.id), emoji: null,
+    equipment: x.e ? [x.e] : [], coachingCue: s.coachingCue || cueFrom(x), tempo,
+    // Reps set their own time (D-112).
+    ...(s.type === "reps" ? { durationSeconds: repsDurationS(name, s.targetReps ?? 10, tempo) } : {}),
   };
 }

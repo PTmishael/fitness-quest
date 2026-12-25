@@ -81,6 +81,18 @@ export async function setStatusAction(id: string, status: WorkoutStatus): Promis
   return { ok: true };
 }
 
+export async function deleteWorkoutAction(id: string): Promise<{ ok: boolean; error?: "open_class" }> {
+  const b = await trainer();
+  try {
+    const r = await b.deleteWorkout(id);
+    if (!r.ok) return { ok: false, error: r.error };
+  } catch {
+    return { ok: false };
+  }
+  revalidatePath("/coach");
+  return { ok: true };
+}
+
 export async function openClassAction(workoutId: string): Promise<{ error: string } | undefined> {
   const b = await trainer();
   let sessionId: string;

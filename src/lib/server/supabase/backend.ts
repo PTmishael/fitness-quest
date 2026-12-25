@@ -197,6 +197,17 @@ export function supabaseBackend(): Backend {
       if (error) throw error;
     },
 
+    async deleteWorkout(id) {
+      const sb = await client();
+      const { count } = await sb.from("sessions").select("id", { count: "exact", head: true })
+        .eq("workout_id", id).neq("status", "ended");
+      if ((count ?? 0) > 0) return { ok: false, error: "open_class" };
+      // Sessions keep their own timeline; their workout_id is set to null (on delete set null).
+      const { error } = await sb.from("workouts").delete().eq("id", id);
+      if (error) throw error;
+      return { ok: true };
+    },
+
     async openClass(workoutId) {
       const { data, error } = await (await client()).rpc("open_session", { p_workout: workoutId, p_mode: "class" });
       if (error) throw error;

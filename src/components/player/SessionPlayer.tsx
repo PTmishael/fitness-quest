@@ -29,7 +29,6 @@ import { beatAt } from "@/lib/tempo";
 import { BlockSeries, blockSeries, CornerTimer } from "./BlockSeries";
 import { TodayWorkout } from "./TodayWorkout";
 import { BrandLogo } from "../BrandLogo";
-import { LevelStrip } from "../levels/LevelMap";
 
 const TICK_MS = 100;
 /** How long the coach has to change their mind after ending a class (D-98). */
@@ -401,11 +400,21 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
               <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); cues.chime(); cues.say(t.voice.test, lang); }}>
                 🔔 {t.player.soundCheck}
               </button>
-              {levels.length > 0 && (
-                <section className="card mt-2 flex w-full max-w-md flex-col items-center gap-3" aria-label={t.levels.title}>
-                  <h2 className="text-xl font-extrabold">{t.levels.title}</h2>
-                  <LevelStrip levels={levels} />
-                  <p className="text-muted">{t.levels.firstUp(levels[0].title)}</p>
+              {levelDefs.length > 0 && (
+                // Simple list (D-111): number, part, minutes. No game icons.
+                <section className="card mt-2 w-full max-w-md" aria-labelledby="run-title">
+                  <h2 id="run-title" className="mb-2 text-center text-xl font-extrabold">
+                    {t.levels.title} · {t.levels.mins(d(String(Math.round(state.totalMs / 60000))))}
+                  </h2>
+                  <ol className="flex flex-col">
+                    {levelDefs.map((l, i) => (
+                      <li key={l.blockIndex} className="flex min-h-12 items-center gap-3 border-b border-line py-2 text-lg font-bold last:border-0">
+                        <span aria-hidden className={`flex size-8 shrink-0 items-center justify-center rounded-full text-sm ${i === 0 ? "bg-accent text-accent-ink" : "bg-surface-2 text-muted"}`}>{d(String(i + 1))}</span>
+                        <span className="min-w-0 grow break-words text-start">{l.title}</span>
+                        <span className="shrink-0 font-semibold tabular-nums text-muted">{t.levels.mins(d(String(Math.max(1, Math.round((l.endMs - l.startMs) / 60000)))))}</span>
+                      </li>
+                    ))}
+                  </ol>
                 </section>
               )}
             </div>
