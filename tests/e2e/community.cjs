@@ -72,7 +72,7 @@ const has = async (p, name) => (await boardNames(p)).some(s => s.includes(name))
   await h.getByRole('button', { name: 'Start class' }).click();
   await P.Eli.getByRole('timer').first().waitFor();
   await P.Eli.waitForTimeout(2000);
-  await P.Eli.getByRole('button', { name: 'End session' }).click();   // 0 XP: not on the board
+  await P.Eli.getByRole('button', { name: 'End session' }).click(); await P.Eli.getByRole('button', { name: 'Yes, end' }).click();   // 0 XP: not on the board
   await P.Eli.waitForURL('**/summary');
 
   // ── Live: the watcher's page updates without a reload when the class finishes ──

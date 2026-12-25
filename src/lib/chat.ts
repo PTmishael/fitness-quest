@@ -4,7 +4,7 @@
  * send; messages are deleted when the class ends. The coach can turn text chat
  * off for everyone and mute one person (text and reactions).
  */
-export const REACTIONS = ["💪", "🔥", "👏", "⚡"] as const;
+export const REACTIONS = ["👏", "😢"] as const;
 export type Reaction = (typeof REACTIONS)[number];
 export type ChatKind = "text" | "reaction";
 

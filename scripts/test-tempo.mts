@@ -38,7 +38,10 @@ assert.equal(tempoKey(squat), "3-2-1"); assert.deepEqual(tempoFromKey("3-2-1"), 
 
 // figures from names, both languages
 assert.equal(moveFor("Goblet squat"), "squat"); assert.equal(moveFor("قرفصاء الكأس"), "squat");
-assert.equal(moveFor("Push-ups"), "pushup"); assert.equal(moveFor("تمارين الضغط"), "pushup"); assert.equal(moveFor("Plank"), null);
+assert.equal(moveFor("Push-ups"), "pushup"); assert.equal(moveFor("تمارين الضغط"), "pushup"); assert.equal(moveFor("Plank jacks"), "plank"); assert.equal(moveFor("Glute bridge"), "bridge");
+assert.equal(moveFor("Kettlebell swings"), "hinge"); assert.equal(moveFor("Jump lunges"), "jump"); assert.equal(moveFor("Reverse lunge"), "lunge");
+assert.equal(moveFor("Something new"), "press");
+assert.equal(defaultTempoFor("Goblet squat", "warmup"), null); assert.equal(defaultTempoFor("Squat hold", "main", "hold"), null);
 assert.deepEqual(defaultTempoFor("Bodyweight Squat"), squat);
 
 // validation keeps a tempo, drops it on rests and junk
@@ -54,6 +57,14 @@ for (const loc of ["en", "ar"] as const) {
   const tl = buildTimeline(instantiateTemplate(loc, () => crypto.randomUUID()));
   const beat = tl.filter((i) => i.tempo);
   assert.ok(beat.length >= 4, loc + ": beat steps in the template");
-  assert.ok(beat.every((i) => i.type !== "rest" && moveFor(i.name)), loc + ": every beat step has a figure");
+  assert.ok(beat.every((i) => i.type !== "rest"), loc + ": no beat on rests");
+  // D-94: every timed / rep exercise outside warm-up and cool-down is a beat game
+  const main = tl.filter((i) => i.blockKind !== "warmup" && i.blockKind !== "cooldown" && (i.type === "time" || i.type === "reps"));
+  assert.ok(main.length > 10 && main.every((i) => i.tempo), loc + ": all main exercises have a beat");
+  assert.ok(tl.filter((i) => i.blockKind === "warmup" || i.blockKind === "cooldown").every((i) => !i.tempo), loc + ": warm-up and cool-down stay plain");
+}
+{ // same figure in both languages
+  let n = 0; const en = instantiateTemplate("en", () => String(n++)); n = 0; const ar = instantiateTemplate("ar", () => String(n++));
+  en.blocks.forEach((b, bi) => b.steps.forEach((s, si) => { if (s.tempo) assert.equal(moveFor(ar.blocks[bi].steps[si].name), moveFor(s.name), s.name); }));
 }
 console.log("tempo: all checks passed");

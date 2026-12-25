@@ -27,8 +27,13 @@ import { LevelStrip, Stars } from "../levels/LevelMap";
 import { LevelMapSheet } from "../levels/LevelMapSheet";
 import { BeatGame, PHASE_COLOR } from "./BeatGame";
 import { beatAt } from "@/lib/tempo";
+import { BlockSeries, blockSeries, CornerTimer } from "./BlockSeries";
 
 const TICK_MS = 100;
+/** How long the coach has to change their mind after ending a class (D-98). */
+const UNDO_MS = 10_000;
+/** Short messages float near the top, over the exercise, so they never push it under the buttons. */
+const TOAST = "pointer-events-none fixed inset-x-4 top-32 z-30 mx-auto max-w-md rounded-2xl px-4 py-2 shadow-lg [animation:fq-rise_240ms_ease-out]";
 
 /**
  * The heart of the app (§4). Renders the server clock, fires cues on the
@@ -66,6 +71,9 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
   repsRef.current = reps;
 
   const live = state.status === "live" || state.status === "paused";
+  const [endAsk, setEndAsk] = useState(false);
+  const [undo, setUndo] = useState<{ at: number; resume: boolean } | null>(null);
+  const [, setNowTick] = useState(0);
   useWakeLock(live && !ending);
   const lang = locale === "ar" ? "ar-SA" : "en-US";
 
@@ -124,6 +132,22 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
     }, TICK_MS);
     return () => clearInterval(id);
   }, [positionAt, state.status, state.running, state.totalMs, tl, fire]);
+
+  // The coach's way back: count down, then end for real.
+  useEffect(() => {
+    if (!undo) return;
+    const id = setInterval(() => {
+      setNowTick((n) => n + 1);
+      if (Date.now() >= undo.at) { setUndo(null); void finish(true); }
+    }, 250);
+    return () => clearInterval(id);
+  }, [undo, finish]);
+  useEffect(() => {
+    if (!endAsk) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setEndAsk(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [endAsk]);
 
   // Natural finish, or the class was ended by the host.
   useEffect(() => {
@@ -244,8 +268,21 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
   const chatOn = !!state.joinCode && state.status !== "ended";
 
   const endLabel = role === "host" ? t.player.endClass : t.player.endSession;
+  const confirmEnd = async () => {
+    setEndAsk(false);
+    if (role !== "host") { void finish(true); return; }
+    // The coach gets 10 s to change their mind: the class pauses, nothing is scored yet.
+    const wasRunning = state.status === "live" && state.running;
+    setUndo({ at: Date.now() + UNDO_MS, resume: wasRunning });
+    if (wasRunning) await host("pause");
+  };
+  const backToClass = async () => {
+    const u = undo;
+    setUndo(null);
+    if (u?.resume) await host("resume");
+  };
   const endButton = (
-    <button type="button" onClick={() => void finish(true)} disabled={ending}
+    <button type="button" onClick={() => setEndAsk(true)} disabled={ending || !!undo} aria-haspopup="dialog"
       className="btn min-h-16 grow border-2 border-rest bg-rest/15 text-lg text-ink sm:grow-0 sm:px-10">
       {ending ? t.player.saving : endLabel}
     </button>
@@ -303,35 +340,34 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
     );
   }
 
-  // ─────────────── Standard layout ───────────────
+  // ─────────────── Standard layout (D-96): the exercise fills the screen ───────────────
+  const series = item ? blockSeries(tl, idx) : [];
+  const seriesTitle = item
+    ? `${curLevel >= 0 ? `${t.levels.levelOf(d(String(curLevel + 1)), d(String(levels.length)))} · ` : ""}${item.blockTitle}${item.rounds > 1 ? ` · ${t.sim.round(d(String(item.round)), d(String(item.rounds)))}` : ""}`
+    : "";
+  const playing = state.status !== "lobby" && !(state.status === "ended" && role === "host");
+  const undoLeft = undo ? Math.max(0, Math.ceil((undo.at - Date.now()) / 1000)) : 0;
+
   return (
     <div className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-canvas pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
       onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
-      <header className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 pt-3">
-        <div className="min-w-0 grow">
-          <p className="truncate font-bold">{view.workoutTitle}</p>
+      <header className="flex w-full items-center gap-2 px-4 pt-3">
+        <div className="flex min-w-0 grow flex-col gap-1.5">
+          {/* While playing, the block strip names where you are; the title would only crowd the timer. */}
+          {!(playing && item) && <p className="truncate font-bold">{view.workoutTitle}</p>}
           <p className="text-sm text-muted">
             {state.joinCode && <><bdi>{t.player.code(d(state.joinCode))}</bdi> · </>}{t.player.athletes(state.participants)}
           </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <CueToggles />
+            <button type="button" onClick={toggleTv} aria-label={t.player.tvMode} title={t.player.tvMode}
+              className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xl"><span aria-hidden>📺</span></button>
+          </div>
         </div>
-        <CueToggles />
-        <button type="button" onClick={toggleTv} aria-label={t.player.tvMode} title={t.player.tvMode}
-          className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xl"><span aria-hidden>📺</span></button>
+        {playing && item && <CornerTimer remainingMs={remaining} durationMs={item.durationS * 1000} signal={signal} />}
       </header>
-      {!showOffer && state.status !== "lobby" && levels.length > 0 && (
-        <button type="button" onClick={() => setMapOpen(true)}
-          className="mx-auto mt-1 flex min-h-14 w-full max-w-3xl items-center gap-2 px-4 text-start text-sm">
-          <span aria-hidden className="text-lg">🗺️</span>
-          <span className="min-w-0 grow truncate">
-            {curLevel >= 0
-              ? <><b>{t.levels.levelOf(d(String(curLevel + 1)), d(String(levels.length)))}</b> · {levels[curLevel].title}</>
-              : <b>{t.levels.title}</b>}
-          </span>
-          <span className="shrink-0 font-bold text-accent">{t.levels.openMap}</span>
-        </button>
-      )}
       <div role="progressbar" aria-label={t.player.classProgress} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}
-        className={`mx-auto flex h-2 w-full max-w-3xl gap-1 px-4 ${!showOffer && state.status !== "lobby" && levels.length > 0 ? "" : "mt-3"}`}>
+        className="mt-2 flex h-2 w-full gap-1 px-4">
         {levels.map((l) => (
           <div key={l.blockIndex} className="h-full overflow-hidden rounded-full bg-surface-2" style={{ flexGrow: l.endMs - l.startMs, flexBasis: 0 }}>
             <div className="h-full" style={{ width: `${(l.status === "locked" ? 0 : l.status === "current" ? l.progress : 1) * 100}%`, background: SIGNAL_VAR[signal] }} />
@@ -340,94 +376,128 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
       </div>
       {mapOpen && <LevelMapSheet levels={levels} onClose={() => setMapOpen(false)} />}
 
-      <main className="mx-auto flex w-full max-w-3xl grow flex-col items-center justify-center gap-4 px-4 py-4">
-        {state.status === "lobby" ? (
-          <div className="flex flex-col items-center gap-5 text-center">
-            <h1 className="text-3xl font-extrabold">{view.workoutTitle}</h1>
-            <p role="status" className="flex items-center gap-2 text-2xl font-bold text-prepare"><span aria-hidden className="fq-pulse">⏳</span>{t.player.waiting}</p>
-            <p className="text-lg text-muted"><span aria-hidden>👥 </span>{t.player.athletes(state.participants)}</p>
-            {role === "host" && <button type="button" className="btn btn-primary text-xl" disabled={busy} onClick={() => void host("start")}>{t.host.start}</button>}
-            <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); cues.chime(); cues.say(t.voice.test, lang); }}>
-              🔔 {t.player.soundCheck}
-            </button>
-            {levels.length > 0 && (
-              <section className="card mt-2 flex w-full max-w-md flex-col items-center gap-3" aria-label={t.levels.title}>
-                <h2 className="text-xl font-extrabold">{t.levels.title}</h2>
-                <LevelStrip levels={levels} />
-                <p className="text-muted">{t.levels.firstUp(levels[0].title)}</p>
-              </section>
-            )}
-          </div>
-        ) : state.status === "ended" && role === "host" ? (
-          <div className="flex flex-col items-center gap-4 text-center">
-            <h1 className="text-4xl font-extrabold">{t.player.hostEnded}</h1>
-            <Link href={`/coach/class/${state.id}/report`} className="btn btn-primary">{t.player.viewReport}</Link>
-            <Link href="/coach" className="btn btn-secondary">{t.player.backToClasses}</Link>
-          </div>
-        ) : (
-          <>
-            {!soundReady && live && (
-              <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); setSoundReady(true); cues.chime(); }}>{t.player.tapForSound}</button>
-            )}
-            {lateNote && <p role="status" className="rounded-2xl bg-cool/15 px-4 py-2 text-cool">{t.player.lateJoin}</p>}
-            {boostBanner && <p role="status" className="rounded-2xl bg-accent/15 px-4 py-2 font-bold text-accent [animation:fq-rise_240ms_ease-out]">{t.player.boostBanner}</p>}
-            {clearedToast && !showOffer && (
-              <p role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-2xl bg-accent/15 px-4 py-2 text-center [animation:fq-rise_240ms_ease-out]">
-                <b className="text-accent">{clearedToast.stars === 3 ? t.levels.levelCleared : t.levels.levelDone}</b>
-                <Stars n={clearedToast.stars} />
-                {clearedToast.next && <span className="text-sm text-muted">{t.levels.nextLevel(clearedToast.next)}</span>}
-              </p>
-            )}
-            {puMissed && <p role="status" className="rounded-2xl bg-surface-2 px-4 py-2 text-sm text-muted">{t.power.failed}</p>}
-            {power && role === "athlete" && (
-              <p className="rounded-full bg-surface-2 px-4 py-1.5 text-sm font-bold">
-                <span aria-hidden>{POWER_ICON[power.power]} </span>{t.power.active(t.power[power.power], powerBlockTitle(power.block))}
-              </p>
-            )}
-            {item && item.type !== "rest" && item.tempo ? (
-              <BeatGame
-                item={item} tempo={item.tempo} positionAt={positionAt} running={state.status === "live" && state.running}
-                remainingMs={remaining} signal={signal} compact={showOffer}
-                altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
-                dimmed={mineSkipped} note={frameNote}
-              />
-            ) : (
-              <PlayerFrame
-                item={item} next={next} remainingMs={remaining} signal={signal} compact={showOffer}
-                altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
-                dimmed={mineSkipped} note={frameNote}
-              />
-            )}
-            {role === "athlete" && item?.type === "reps" && item.targetReps && !item.tempo && !mineSkipped && (
-              <RepButton count={reps[idx] ?? 0} target={item.targetReps} disabled={state.status !== "live"}
-                onRep={() => setReps((r) => ({ ...r, [idx]: (r[idx] ?? 0) + 1 }))} />
-            )}
-            {showOffer && (
-              <PowerUpOffer blockTitle={powerBlockTitle(offerBlock)} busy={puBusy}
-                onPick={(p) => void pickPower(p)} onDismiss={() => setDismissedOffer(offerBlock)} />
-            )}
-          </>
+      <div className="flex w-full grow gap-6 px-4 py-4">
+        {playing && series.length > 0 && (
+          <aside className="hidden w-64 shrink-0 md:block lg:w-72">
+            <BlockSeries variant="side" entries={series} title={seriesTitle} onOpenMap={() => setMapOpen(true)} />
+          </aside>
         )}
-      </main>
+        <main className="flex min-w-0 grow flex-col items-center justify-center gap-4">
+          {playing && series.length > 0 && !showOffer && (
+            <div className="w-full md:hidden"><BlockSeries variant="strip" entries={series} title={seriesTitle} onOpenMap={() => setMapOpen(true)} /></div>
+          )}
+          {state.status === "lobby" ? (
+            <div className="flex flex-col items-center gap-5 text-center">
+              <h1 className="text-3xl font-extrabold">{view.workoutTitle}</h1>
+              <p role="status" className="flex items-center gap-2 text-2xl font-bold text-prepare"><span aria-hidden className="fq-pulse">⏳</span>{t.player.waiting}</p>
+              <p className="text-lg text-muted"><span aria-hidden>👥 </span>{t.player.athletes(state.participants)}</p>
+              {role === "host" && <button type="button" className="btn btn-primary text-xl" disabled={busy} onClick={() => void host("start")}>{t.host.start}</button>}
+              <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); cues.chime(); cues.say(t.voice.test, lang); }}>
+                🔔 {t.player.soundCheck}
+              </button>
+              {levels.length > 0 && (
+                <section className="card mt-2 flex w-full max-w-md flex-col items-center gap-3" aria-label={t.levels.title}>
+                  <h2 className="text-xl font-extrabold">{t.levels.title}</h2>
+                  <LevelStrip levels={levels} />
+                  <p className="text-muted">{t.levels.firstUp(levels[0].title)}</p>
+                </section>
+              )}
+            </div>
+          ) : state.status === "ended" && role === "host" ? (
+            <div className="flex flex-col items-center gap-4 text-center">
+              <h1 className="text-4xl font-extrabold">{t.player.hostEnded}</h1>
+              <Link href={`/coach/class/${state.id}/report`} className="btn btn-primary">{t.player.viewReport}</Link>
+              <Link href="/coach" className="btn btn-secondary">{t.player.backToClasses}</Link>
+            </div>
+          ) : (
+            <>
+              {!soundReady && live && (
+                <button type="button" className="btn btn-secondary" onClick={() => { unlockAudio(); setSoundReady(true); cues.chime(); }}>{t.player.tapForSound}</button>
+              )}
+              {lateNote && <p role="status" className={`${TOAST} bg-surface-2 text-cool`}>{t.player.lateJoin}</p>}
+              {boostBanner && <p role="status" className={`${TOAST} bg-surface-2 font-bold text-accent`}>{t.player.boostBanner}</p>}
+              {clearedToast && !showOffer && (
+                <p role="status" className={`${TOAST} flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-surface-2 text-center`}>
+                  <b className="text-accent">{clearedToast.stars === 3 ? t.levels.levelCleared : t.levels.levelDone}</b>
+                  <Stars n={clearedToast.stars} />
+                  {clearedToast.next && <span className="text-sm text-muted">{t.levels.nextLevel(clearedToast.next)}</span>}
+                </p>
+              )}
+              {puMissed && <p role="status" className={`${TOAST} bg-surface-2 text-sm text-muted`}>{t.power.failed}</p>}
+              {power && role === "athlete" && (
+                <p className="rounded-full bg-surface-2 px-4 py-1.5 text-sm font-bold">
+                  <span aria-hidden>{POWER_ICON[power.power]} </span>{t.power.active(t.power[power.power], powerBlockTitle(power.block))}
+                </p>
+              )}
+              {item && item.type !== "rest" && item.tempo ? (
+                <BeatGame
+                  item={item} tempo={item.tempo} positionAt={positionAt} running={state.status === "live" && state.running}
+                  remainingMs={remaining} signal={signal} compact={showOffer} hideTimer
+                  altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
+                  dimmed={mineSkipped} note={frameNote}
+                />
+              ) : (
+                <PlayerFrame
+                  item={item} next={next} remainingMs={remaining} signal={signal} compact={showOffer} hideTimer
+                  altOpen={altFor === idx} onToggleAlt={() => setAltFor(altFor === idx ? null : idx)}
+                  dimmed={mineSkipped} note={frameNote}
+                />
+              )}
+              {role === "athlete" && item?.type === "reps" && item.targetReps && !item.tempo && !mineSkipped && (
+                <RepButton count={reps[idx] ?? 0} target={item.targetReps} disabled={state.status !== "live"}
+                  onRep={() => setReps((r) => ({ ...r, [idx]: (r[idx] ?? 0) + 1 }))} />
+              )}
+              {showOffer && (
+                <PowerUpOffer blockTitle={powerBlockTitle(offerBlock)} busy={puBusy}
+                  onPick={(p) => void pickPower(p)} onDismiss={() => setDismissedOffer(offerBlock)} />
+              )}
+            </>
+          )}
+        </main>
+      </div>
 
-      {/* One-tap controls, always reachable. End never asks twice (§9). */}
+      {/* Controls, always one tap away. End asks once; tap anywhere else to keep going (D-98). */}
       {!(state.status === "ended" && role === "host") && (
-        <footer className="sticky bottom-0 mx-auto flex w-full max-w-3xl flex-wrap items-center gap-2 bg-canvas/95 px-4 py-3 backdrop-blur">
+        <footer className="sticky bottom-0 flex w-full flex-wrap items-center gap-2 bg-canvas/95 px-4 py-3 backdrop-blur">
           {chatOn && <ClassChat sessionId={state.id} variant={showOffer ? "tv" : "bar"} />}
           {role === "host" && live && (
             <>
               {state.status === "live"
-                ? <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void host("pause")}>{t.player.pause}</button>
-                : <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void host("resume")}>{t.player.resume}</button>}
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void host("skip_step")}>{t.player.skipStep}</button>
-              <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void host("skip_block")}>{t.player.skipBlock}</button>
+                ? <button type="button" className="btn btn-secondary" disabled={busy || !!undo} onClick={() => void host("pause")}>{t.player.pause}</button>
+                : <button type="button" className="btn btn-primary" disabled={busy || !!undo} onClick={() => void host("resume")}>{t.player.resume}</button>}
+              <button type="button" className="btn btn-secondary" disabled={busy || !!undo} onClick={() => void host("skip_step")}>
+                {t.player.skipStep} <span aria-hidden className="rtl:rotate-180">→</span>
+              </button>
             </>
           )}
           {role === "athlete" && live && item && item.type !== "rest" && !mineSkipped && (
             <button type="button" className="btn btn-secondary" onClick={skipMine}>{t.player.skipMine}</button>
           )}
-          {(role === "athlete" || live) && endButton}
+          {(role === "athlete" || live) && <div className="ms-auto flex grow justify-end sm:grow-0">{endButton}</div>}
         </footer>
+      )}
+
+      {endAsk && (
+        <div className="fixed inset-0 z-50 flex items-end justify-end bg-black/50 p-4" onClick={() => setEndAsk(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="end-ask" onClick={(e) => e.stopPropagation()}
+            className="card flex w-full max-w-sm flex-col gap-3 [animation:fq-rise_200ms_ease-out]">
+            <h2 id="end-ask" className="text-2xl font-extrabold">{role === "host" ? t.player.endAskClass : t.player.endAskSession}</h2>
+            <p className="text-muted">{t.player.endAskNote}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn btn-secondary" autoFocus onClick={() => setEndAsk(false)}>{t.player.keepGoing}</button>
+              <button type="button" className="btn border-2 border-rest bg-rest/20 text-ink" onClick={() => void confirmEnd()}>{t.player.endYes}</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {undo && (
+        <div role="alertdialog" aria-labelledby="undo-end" className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="card flex w-full max-w-sm flex-col items-center gap-4 text-center">
+            <p id="undo-end" className="text-2xl font-extrabold">{t.player.endingIn(d(String(undoLeft)))}</p>
+            <button type="button" className="btn btn-primary w-full text-xl" onClick={() => void backToClass()}>{t.player.backToClass}</button>
+            <button type="button" className="btn btn-ghost w-full text-muted" onClick={() => { setUndo(null); void finish(true); }}>{t.player.endNow}</button>
+          </div>
+        </div>
       )}
     </div>
   );

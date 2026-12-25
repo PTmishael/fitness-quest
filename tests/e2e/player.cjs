@@ -100,7 +100,7 @@ const timer = async p => Number((await p.getByRole('timer').first().textContent(
 
   // ── Early leaver ends at ~18 s (during the rest), never asked twice ──
   await leaver.waitForFunction(() => document.querySelector('h2')?.textContent?.includes('Rest'), null, { timeout: 15000 });
-  await leaver.getByRole('button', { name: 'End session' }).click();
+  await leaver.getByRole('button', { name: 'End session' }).click(); await leaver.getByRole('button', { name: 'Yes, end' }).click();
   await leaver.waitForURL('**/summary');
   const leaverXp = await leaver.locator('section[aria-label="XP earned"] p').nth(0).textContent();
   log('early leaver (ended during rest) summary:', leaverXp, '|', await leaver.locator('h1').textContent());

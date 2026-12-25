@@ -435,8 +435,8 @@ begin
   perform join_session(code);
   assert send_chat(sid, 'text', E'  hello \n  there ') = 'ok', 'athlete can chat';
   assert send_chat(sid, 'text', 'again') = 'too_fast', 'text rate limit';
-  assert send_chat(sid, 'reaction', '💪') = 'ok', 'reactions have their own limit';
-  assert send_chat(sid, 'reaction', '🍕') = 'invalid', 'only the four reactions';
+  assert send_chat(sid, 'reaction', '👏') = 'ok', 'reactions have their own limit';
+  assert send_chat(sid, 'reaction', '🍕') = 'invalid', 'only the two reactions';
   assert send_chat(sid, 'text', repeat('x', 141)) = 'invalid', '140 characters max';
   assert send_chat(sid, 'text', '   ') = 'invalid', 'blank message refused';
 
@@ -457,7 +457,7 @@ begin
   perform set_chat_muted(sid, a::uuid, true);
   assert list_chat(sid) -> 'mutedIds' ? a, 'host sees who is muted';
   perform set_config('request.jwt.claim.sub', a, false);
-  assert send_chat(sid, 'reaction', '🔥') = 'muted', 'muted: no reactions';
+  assert send_chat(sid, 'reaction', '😢') = 'muted', 'muted: no reactions';
   assert (list_chat(sid) ->> 'muted')::boolean, 'athlete sees they are muted';
   assert list_chat(sid) -> 'mutedIds' = '[]'::jsonb, 'athletes do not see the mute list';
   begin perform set_chat_enabled(sid, false); exception when others then denied := true; end;
@@ -474,7 +474,7 @@ begin
   perform control_session(sid, 'start');
   perform control_session(sid, 'end');
   assert not exists (select 1 from session_messages where session_id = sid), 'messages deleted when the class ends';
-  assert send_chat(sid, 'reaction', '💪') = 'closed', 'no chat after the end';
+  assert send_chat(sid, 'reaction', '👏') = 'closed', 'no chat after the end';
 end $$;
 -- the table itself is closed to clients
 set role authenticated;

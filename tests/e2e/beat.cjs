@@ -68,6 +68,7 @@ async function joinAs(browser, code, name) {
   await lanes.waitFor({ timeout: 5000 });
   await A.getByText('Down', { exact: true }).waitFor();
   log('athlete: three lanes (down · pause · up) and "Down" at the start');
+  if (process.env.SHOTS_DIR) await A.screenshot({ path: process.env.SHOTS_DIR + 'beat-phone.png' });
   const gap = await A.evaluate(() => document.querySelector('footer').getBoundingClientRect().top - document.querySelector('main svg[viewBox="0 0 300 190"]').getBoundingClientRect().bottom);
   assert(gap >= 0, 'figure must sit above the bottom buttons, gap ' + gap);
   log('figure sits fully above the bottom buttons at 375×812 (gap', Math.round(gap), 'px)');

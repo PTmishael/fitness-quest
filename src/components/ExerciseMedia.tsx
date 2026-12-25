@@ -10,7 +10,7 @@ import { useI18n } from "./I18nProvider";
  * autoplays inline, so the countdown stays the main thing); .mp4/.webm loop
  * muted; any other link is shown as an image. A broken link just hides.
  */
-export function ExerciseMedia({ url, name, size = "md" }: { url: string | null | undefined; name: string; size?: "sm" | "md" | "tv" | "thumb" }) {
+export function ExerciseMedia({ url, name, size = "md" }: { url: string | null | undefined; name: string; size?: "sm" | "md" | "lg" | "tv" | "thumb" }) {
   const { t } = useI18n();
   const m = mediaKind(url);
   const [broken, setBroken] = useState(false);
@@ -19,6 +19,7 @@ export function ExerciseMedia({ url, name, size = "md" }: { url: string | null |
   if (!m || broken) return null;
 
   const box = size === "thumb" ? "h-12 w-16 rounded-lg" : size === "sm" ? "h-24 w-32 rounded-2xl"
+    : size === "lg" ? "aspect-[4/3] max-h-[42vh] w-full max-w-xl rounded-3xl"
     : size === "tv" ? "h-[24vmin] w-[32vmin] rounded-[2vmin]" : "h-32 w-44 rounded-3xl sm:h-40 sm:w-56";
   const alt = t.media.howTo(name);
   const img = "absolute inset-0 size-full object-contain";

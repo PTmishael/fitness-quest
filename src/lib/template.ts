@@ -1,4 +1,5 @@
 import { libraryImage } from "./exerciseLibrary";
+import { defaultTempoFor } from "./tempo";
 import type { BlockKind, Intensity, Locale, StepType, Workout, WorkoutBlock, WorkoutStep } from "./types";
 
 /**
@@ -119,7 +120,7 @@ export function instantiateTemplate(
       durationSeconds: s.d, targetReps: s.reps ?? null, intensity: s.i,
       isHighImpact: isHighImpact(s), coachingCue: s.cue[L], safetyNote: (s.safety ?? none)[L],
       lowImpactAlternative: s.alt ? s.alt[L] : null, equipment: s.eq ?? [], gameRule: s.rule ? s.rule[L] : null,
-      tempo: s.tp ? { down: s.tp[0], hold: s.tp[1], up: s.tp[2] } : null,
+      tempo: s.tp ? { down: s.tp[0], hold: s.tp[1], up: s.tp[2] } : defaultTempoFor(s.n[0], b.kind, s.t ?? "time"),
     })),
   }));
   return {

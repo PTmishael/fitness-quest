@@ -75,7 +75,7 @@ async function joinAs(browser, code, name) {
   // ── Reactions + chat ──
   const a = await joinAs(b, code, 'Ana');
   const z = await joinAs(b, code, 'Zed');
-  await a.getByRole('button', { name: 'Send 🔥' }).waitFor();
+  await a.getByRole('button', { name: 'Send 😢' }).waitFor();
   log('athletes see reactions in the lobby');
   await h.getByRole('button', { name: 'Start class' }).click();
   await h.getByRole('timer').waitFor();
@@ -83,9 +83,9 @@ async function joinAs(browser, code, name) {
   assert(await a.locator('img[src*="free-exercise-db"]').count() >= 1, 'player shows library photo');
   log('player shows the exercise photo');
 
-  await a.getByRole('button', { name: 'Send 🔥' }).click();
-  await z.locator('.fq-float', { hasText: '🔥' }).waitFor({ timeout: 4000 });
-  await h.locator('.fq-float', { hasText: '🔥' }).waitFor({ timeout: 4000 });
+  await a.getByRole('button', { name: 'Send 😢' }).click();
+  await z.locator('.fq-float', { hasText: '😢' }).waitFor({ timeout: 4000 });
+  await h.locator('.fq-float', { hasText: '😢' }).waitFor({ timeout: 4000 });
   log('reaction floats up on other athletes and the coach');
 
   await a.getByRole('button', { name: 'Open chat' }).click();
@@ -134,8 +134,21 @@ async function joinAs(browser, code, name) {
   if (shots) await z.screenshot({ path: `${shots}/player-ar.png` });
   log('Arabic: RTL, no sideways scroll, no clipped buttons');
 
-  // Class end clears chat
+  // End asks once; tapping elsewhere keeps the class going (D-98)
   await h.getByRole('button', { name: 'End class' }).click();
+  await h.getByRole('dialog').waitFor();
+  await h.mouse.click(20, 200);
+  await h.getByRole('dialog').waitFor({ state: 'detached' });
+  assert(await h.getByRole('button', { name: 'Pause' }).isVisible(), 'tap outside: still live');
+  // …and after "Yes, end" the coach can still come back
+  await h.getByRole('button', { name: 'End class' }).click(); await h.getByRole('button', { name: 'Yes, end' }).click();
+  await h.getByText(/Class ends in \d+/).waitFor();
+  await h.getByRole('button', { name: 'Back to class' }).click();
+  await h.getByRole('button', { name: 'Pause' }).waitFor({ timeout: 5000 });
+  log('End: tap outside cancels; "Back to class" resumes');
+
+  // Class end clears chat
+  await h.getByRole('button', { name: 'End class' }).click(); await h.getByRole('button', { name: 'Yes, end' }).click(); await h.getByRole('button', { name: 'End now' }).click();
   await h.getByText('Class finished.').first().waitFor();
   log('class ended');
 

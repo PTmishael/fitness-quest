@@ -98,10 +98,10 @@ export function Builder({ initial }: { initial: Workout }) {
     const { block: bi, step: si } = picker;
     setBlock(bi, (bl) => ({
       ...bl,
-      steps: si !== undefined ? bl.steps.map((s, i) => (i === si ? applyLibrary(s, x) : s))
+      steps: si !== undefined ? bl.steps.map((s, i) => (i === si ? applyLibrary(s, x, bl.kind) : s))
         // A block holding only the untouched placeholder: the pick replaces it.
-        : bl.steps.length === 1 && isPlaceholder(bl.steps[0]) ? [stepFromLibrary(x, bl.steps[0].id)]
-        : [...bl.steps, stepFromLibrary(x, uuid())],
+        : bl.steps.length === 1 && isPlaceholder(bl.steps[0]) ? [stepFromLibrary(x, bl.steps[0].id, bl.kind)]
+        : [...bl.steps, stepFromLibrary(x, uuid(), bl.kind)],
     }));
   };
 

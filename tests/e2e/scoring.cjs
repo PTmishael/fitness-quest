@@ -95,7 +95,7 @@ const xpOf = async p => (await p.locator('section[aria-label="XP earned"] p').nt
   assert(await D.getByRole('heading', { name: /Power-up for the next block/ }).count() === 0, 'Not now hides it');
   // Leaver ends early, inside block 1 → drop-off point
   await D.waitForTimeout(1500);
-  await D.getByRole('button', { name: 'End session' }).click();
+  await D.getByRole('button', { name: 'End session' }).click(); await D.getByRole('button', { name: 'Yes, end' }).click();
   await D.waitForURL('**/summary');
   log('Leaver dismissed the offer and ended early');
 

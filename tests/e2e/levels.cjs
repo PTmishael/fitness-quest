@@ -101,7 +101,7 @@ async function joinAs(browser, code, name) {
   // Wait into level 3 (after 14 s), play a few seconds, end early.
   await A.getByText('Next level: Finale').waitFor({ timeout: 15000 });
   await A.waitForTimeout(2500);
-  await A.getByRole('button', { name: 'End session' }).click();
+  await A.getByRole('button', { name: 'End session' }).click(); await A.getByRole('button', { name: 'Yes, end' }).click();
   await A.waitForURL('**/summary');
   const map = A.getByRole('list', { name: "Today's run" });
   await map.waitFor();

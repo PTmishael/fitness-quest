@@ -1,3 +1,4 @@
+import type { BlockKind, StepType } from "./types";
 /**
  * Beat game (D-85): an exercise can carry a tempo, e.g. squat 3·2·1 =
  * 3 s down, 2 s pause at the bottom, 1 s up. The player turns it into
@@ -96,17 +97,35 @@ export function depthAt(b: BeatState): number {
   return b.phase === "down" ? ease(b.phaseProgress) : b.phase === "hold" ? 1 : 1 - ease(b.phaseProgress);
 }
 
-/** Which figure to draw, from the exercise name (English or Arabic). */
-export type Move = "squat" | "pushup";
-export function moveFor(name: string): Move | null {
+/** Which figure to draw, from the exercise name (English or Arabic). Anything unknown gets "press" (D-95). */
+export type Move = "squat" | "pushup" | "lunge" | "hinge" | "plank" | "bridge" | "deadbug" | "jump" | "press";
+const MOVES: [Move, RegExp][] = [
+  ["plank", /plank|mountain|climber|shoulder tap|بلانك|متسلق/],
+  ["deadbug", /dead ?bug|bird ?dog|crunch|sit[\s-]?up|الحشرة|البطن/],
+  ["bridge", /bridge|hip thrust|جسر/],
+  ["pushup", /push[\s-]?up|press[\s-]?up|\bdips?\b|ضغط/],
+  ["jump", /burpee|jump|hop|skater|jack|high knee|fast feet|sprint|tuck|بيربي|قفز|أقدام سريعة|رفع الركبتين/],
+  ["lunge", /lunge|split squat|step[\s-]?up|طعن/],
+  ["hinge", /hinge|deadlift|\brdl\b|swing|\brows?\b|good morning|مفصلة|رفعة|أرجحة|تجديف/],
+  ["squat", /squat|قرفص|سكوات/],
+];
+export function moveFor(name: string): Move {
   const n = name.toLowerCase();
-  if (/squat|lunge|قرفص|سكوات|طعن/.test(n)) return "squat";
-  if (/push[\s-]?up|press[\s-]?up|ضغط/.test(n)) return "pushup";
-  return null;
+  return MOVES.find(([, re]) => re.test(n))?.[0] ?? "press";
 }
 
-/** Default tempo when a coach picks a squat or push-up from the library. */
-export function defaultTempoFor(name: string): Tempo | null {
-  const m = moveFor(name);
-  return m === "squat" ? { down: 3, hold: 2, up: 1 } : m === "pushup" ? { down: 2, hold: 1, up: 1 } : null;
+const MOVE_TEMPO: Record<Move, [number, number, number]> = {
+  squat: [3, 2, 1], pushup: [2, 1, 1], lunge: [2, 1, 1], hinge: [2, 1, 1], plank: [1, 0, 1],
+  bridge: [2, 1, 1], deadbug: [2, 0, 2], jump: [1, 0, 1], press: [2, 1, 1],
+};
+
+/**
+ * Default tempo for a step (D-94): every timed or rep exercise outside the
+ * warm-up and cool-down plays as a beat game. Holds and rests never do.
+ */
+export function defaultTempoFor(name: string, kind?: BlockKind | null, type: StepType = "time"): Tempo | null {
+  if (kind === "warmup" || kind === "cooldown" || type === "hold" || type === "rest") return null;
+  const n = name.toLowerCase();
+  const [down, hold, up] = /swing/.test(n) ? [1, 0, 1] : MOVE_TEMPO[moveFor(name)];
+  return { down, hold, up };
 }
