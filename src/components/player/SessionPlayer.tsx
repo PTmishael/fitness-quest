@@ -303,7 +303,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
   // ─────────────── TV / gym mode ───────────────
   if (tv) {
     return (
-      <div className="fixed inset-0 z-40 flex flex-col bg-black p-[3vmin] text-white" onPointerDown={onPointerDown}>
+      <div className="theme-dark fixed inset-0 z-40 flex flex-col bg-black p-[3vmin] text-white" onPointerDown={onPointerDown}>
         <div className="flex items-center gap-4 text-[2.4vmin] font-bold">
           <span className="truncate">{item?.blockTitle ?? view.workoutTitle}</span>
           {state.joinCode && <bdi className="ms-auto rounded-full bg-white/10 px-4 py-1 tabular-nums">{t.player.code(d(state.joinCode))}</bdi>}
@@ -357,7 +357,7 @@ export function SessionPlayer({ view, role, initialTv }: { view: PlayerView; rol
   const undoLeft = undo ? Math.max(0, Math.ceil((undo.at - Date.now()) / 1000)) : 0;
 
   return (
-    <div className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-canvas pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
+    <div className="theme-dark fixed inset-0 z-40 flex flex-col overflow-y-auto bg-canvas pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]"
       onPointerDown={onPointerDown} onPointerUp={onPointerUp}>
       <header className="flex w-full items-center gap-2 px-4 pt-3">
         <div className="flex min-w-0 grow flex-col gap-1.5">

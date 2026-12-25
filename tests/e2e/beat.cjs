@@ -80,8 +80,8 @@ async function joinAs(browser, code, name) {
   log('"Up" after 5 s');
   await A.getByLabel('1 of 4 reps').waitFor({ timeout: 4000 });
   log('rep counter reaches 1 / 4 after one 6 s cycle');
-  // Notes are see-through tints, not solid blocks.
-  const bg = await lanes.locator('div.absolute.rounded-2xl').first().evaluate(e => getComputedStyle(e).backgroundColor);
+  // Notes are see-through tints until they reach the line (then they light up, D-100).
+  const bg = await lanes.locator('div.absolute.rounded-2xl:not([data-lit])').first().evaluate(e => getComputedStyle(e).backgroundColor);
   assert(/rgba\(.+, 0\.\d+\)/.test(bg), 'notes are translucent, got ' + bg);
   log('notes are translucent:', bg);
   assert(await overflow(A) === 0, 'beat game fits 375 px');

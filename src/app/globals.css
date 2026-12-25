@@ -1,25 +1,27 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Dark charcoal base, ONE energetic accent (violet — kept
- * distinct from the four session signal colours so it never reads as a cue),
+ * Design tokens (D-107). The app is bright: peach coral with logo-green
+ * buttons. The workout screen keeps the dark charcoal look (.theme-dark),
+ * where the violet accent stays distinct from the four signal colours.
  * 24px cards, 56px minimum tap targets. No decorative gradients.
  */
 @theme {
-  --color-canvas: #121417;
-  --color-surface: #1b1e23;
-  --color-surface-2: #252a31;
-  --color-line: #343a43;
-  --color-ink: #f2f4f5;
-  --color-muted: #a3acb8;
-  --color-accent: #a78bfa;
-  --color-accent-ink: #14101f;
+  --color-canvas: #ffeee6;
+  --color-surface: #ffffff;
+  --color-surface-2: #ffd9c7;
+  --color-line: #f8bda3;
+  --color-ink: #2a140c;
+  --color-muted: #6e4a3d;
+  --color-accent: #25481f;
+  --color-accent-ink: #ffffff;
 
-  /* Session signals (§4) */
-  --color-work: #22c55e;
-  --color-prepare: #f59e0b;
-  --color-rest: #ef4444;
-  --color-cool: #38bdf8;
+  /* Session signals (§4). Deeper shades on the bright pages so text stays readable;
+     the workout screen (.theme-dark) uses the bright originals. */
+  --color-work: #15803d;
+  --color-prepare: #9a4a07;
+  --color-rest: #dc2626;
+  --color-cool: #0369a1;
 
   --radius-card: 24px;
   --spacing-tap: 56px;
@@ -28,9 +30,27 @@
     "Noto Sans Arabic", "Geeza Pro", Tahoma, sans-serif;
 }
 
+/* The workout screen (player, lobby, TV): charcoal, as chosen. */
+.theme-dark {
+  --color-canvas: #121417;
+  --color-surface: #1b1e23;
+  --color-surface-2: #252a31;
+  --color-line: #343a43;
+  --color-ink: #f2f4f5;
+  --color-muted: #a3acb8;
+  --color-accent: #a78bfa;
+  --color-accent-ink: #14101f;
+  --color-work: #22c55e;
+  --color-prepare: #f59e0b;
+  --color-rest: #ef4444;
+  --color-cool: #38bdf8;
+  color-scheme: dark;
+  color: var(--color-ink);
+}
+
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     background: var(--color-canvas);
     color: var(--color-ink);
     -webkit-tap-highlight-color: transparent;

@@ -65,8 +65,9 @@ function Row({ r, me, flash, challengeTarget }: { r: BoardRow; me: boolean; flas
       className={`flex min-h-16 items-center gap-2.5 rounded-3xl px-3 py-3 sm:gap-3 sm:px-4 ${me ? "border-2 border-accent bg-accent/10" : "bg-surface"} ${flash ? "fq-flash" : ""}`}
       aria-current={me ? "true" : undefined}
     >
-      <span className="w-7 shrink-0 text-center text-lg font-extrabold tabular-nums" aria-label={t.community.rank(d(String(r.rank)))}>
-        {medal ? <span aria-hidden>{medal}</span> : d(String(r.rank))}
+      <span className="w-7 shrink-0 text-center text-lg font-extrabold tabular-nums">
+        <span className="sr-only">{t.community.rank(d(String(r.rank)))}</span>
+        <span aria-hidden>{medal ?? d(String(r.rank))}</span>
       </span>
       <Avatar name={r.displayName} hue={r.avatarHue} size={40} />
       <div className="min-w-0 grow">
